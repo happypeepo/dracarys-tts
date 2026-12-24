@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+
+# Data, weights and run output never enter Git. Manifest schemas and the source registry do.
+datasets/raw/
+datasets/processed/
+datasets/synthetic/
+runs/
+checkpoints/
+artifacts/
+*.wav
+*.flac
+*.mp3
+*.pt
+*.safetensors
+*.onnx
+
+# Secrets and local state
+.env
+.DS_Store
+.ipynb_checkpoints/
+hv-speech.tgz

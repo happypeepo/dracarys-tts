@@ -1,0 +1,32 @@
+# Words whose stress the default rule gets wrong. An acute accent marks the stressed vowel.
+# Add an entry only with a source key from phonology.toml. Everything here is an imperative
+# from the creator's dragon-command sheet, where the stressed syllable is written in capitals.
+
+[words]
+"angōs" = { stressed = "angṓs", source = "commands" }
+"angōtōs" = { stressed = "angōtṓs", source = "commands" }
+"demās" = { stressed = "demā́s", source = "commands" }
+"demātās" = { stressed = "demātā́s", source = "commands" }
+"dohaerās" = { stressed = "dohaerā́s", source = "commands" }
+"dohaerātās" = { stressed = "dohaerātā́s", source = "commands" }
+"elēnās" = { stressed = "elēnā́s", source = "commands" }
+"elēnātās" = { stressed = "elēnātā́s", source = "commands" }
+"iōrās" = { stressed = "iōrā́s", source = "commands" }
+"iōrātās" = { stressed = "iōrātā́s", source = "commands" }
+"jātās" = { stressed = "jātā́s", source = "commands" }
+"kisās" = { stressed = "kisā́s", source = "commands" }
+"kisātās" = { stressed = "kisātā́s", source = "commands" }
+"māzīs" = { stressed = "māzī́s", source = "commands" }
+"māzītīs" = { stressed = "māzītī́s", source = "commands" }
+"pālēs" = { stressed = "pālḗs", source = "commands" }
+"pālētēs" = { stressed = "pālētḗs", source = "commands" }
+"renīs" = { stressed = "renī́s", source = "commands" }
+"renītīs" = { stressed = "renītī́s", source = "commands" }
+"rȳbās" = { stressed = "rȳbā́s", source = "commands" }
+"rȳbātās" = { stressed = "rȳbātā́s", source = "commands" }
+"sōvēs" = { stressed = "sōvḗs", source = "commands" }
+"sōvētēs" = { stressed = "sōvētḗs", source = "commands" }
+"tymās" = { stressed = "tymā́s", source = "commands" }
+"tymātās" = { stressed = "tymātā́s", source = "commands" }
+"umbās" = { stressed = "umbā́s", source = "commands" }
+"umbātās" = { stressed = "umbātā́s", source = "commands" }

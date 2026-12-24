@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dracarys TTS — Live Progress</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #f97316;
+      --ok: #22c55e;
+      --run: #38bdf8;
+      --warn: #eab308;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+    .bar-track {
+      width: 100%;
+      height: 14px;
+      background: #21262d;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ea580c, #f97316, #fbbf24);
+      transition: width 0.4s ease;
+    }
+    .bar-fill.gpu {
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #22c55e);
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .done { background: rgba(34, 197, 94, 0.16); color: var(--ok); }
+    .running { background: rgba(56, 189, 248, 0.16); color: var(--run); }
+    .pending { background: rgba(139, 148, 158, 0.16); color: var(--muted); }
+    .where { color: var(--muted); font-size: 0.8rem; }
+    .stage {
+      border-top: 1px solid var(--border);
+      padding: 12px 0;
+    }
+    .stage:first-of-type { border-top: none; padding-top: 4px; }
+    .stage-title { font-weight: 600; font-size: 0.95rem; }
+    .stage-detail { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .mini-track {
+      width: 100%;
+      height: 6px;
+      background: #21262d;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .mini-fill { height: 100%; background: var(--run); transition: width 0.3s ease; }
+    .mini-fill.done-fill { background: var(--ok); }
+    .run-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      background: #0f141b;
+    }
+    .stats {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .stats strong { color: var(--text); }
+    svg.chart {
+      width: 100%;
+      height: 110px;
+      margin-top: 10px;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    label.btn, button.btn {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    label.btn:hover, button.btn:hover { border-color: var(--accent); }
+    input[type="file"] { display: none; }
+    code {
+      background: #21262d;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+    }
+    audio { width: 100%; margin-top: 8px; height: 34px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="title">Dracarys TTS — Live Progress</h1>
+        <div class="meta" id="subtitle">Loading live status…</div>
+      </div>
+      <div class="meta" id="poll-state">Auto-refresh: 2s</div>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <strong id="phase-text">Overall Pipeline Progress</strong>
+        <strong id="overall-pct">0%</strong>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="overall-bar" style="width:0%"></div></div>
+      <div class="meta" id="updated-at"></div>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <strong>Colab Pro GPU Runs (Live)</strong>
+        <span class="badge pending" id="colab-badge">Waiting for Colab</span>
+      </div>
+      <p class="stage-detail" id="colab-note"></p>
+      <div class="controls">
+        <label class="btn">
+          Load Colab / Drive runs folder…
+          <input id="folder-picker" type="file" webkitdirectory multiple />
+        </label>
+        <span class="meta">Or run: <code>uv run python scripts/dashboard.py --runs-dir &lt;path&gt;</code></span>
+      </div>
+      <div id="colab-runs"></div>
+    </section>
+
+    <section class="card">
+      <strong>Pipeline Stages (Mac Code → Colab GPU Training)</strong>
+      <div id="stages"></div>
+    </section>
+  </div>
+
+  <script>
+    let localRuns = [];
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    }
+
+    function sparkline(points) {
+      if (!points || points.length < 2) return "";
+      const w = 600, h = 100, pad = 10;
+      const ys = points.map(p => p.loss).filter(Number.isFinite);
+      if (ys.length < 2) return "";
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const span = maxY - minY || 1;
+      const coords = points.map((p, i) => {
+        const x = pad + (i / (points.length - 1)) * (w - 2 * pad);
+        const y = h - pad - ((p.loss - minY) / span) * (h - 2 * pad);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${coords}" />
+        <text x="8" y="16" fill="#8b949e" font-size="11">loss max ${maxY.toFixed(3)}</text>
+        <text x="8" y="${h - 4}" fill="#8b949e" font-size="11">min ${minY.toFixed(3)} · latest ${ys[ys.length - 1].toFixed(3)}</text>
+      </svg>`;
+    }
+
+    function fmtEta(seconds) {
+      if (!Number.isFinite(seconds) || seconds <= 0) return "—";
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = Math.floor(seconds % 60);
+      return h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`;
+    }
+
+    function renderRuns(runs) {
+      const box = document.getElementById("colab-runs");
+      const badge = document.getElementById("colab-badge");
+      if (!runs.length) {
+        badge.className = "badge pending";
+        badge.textContent = "No Colab runs detected yet";
+        box.innerHTML = "";
+        return;
+      }
+      badge.className = "badge running";
+      badge.textContent = `${runs.length} run${runs.length > 1 ? "s" : ""} tracked`;
+      box.innerHTML = runs.map(r => {
+        const pct = r.total_steps ? Math.min(100, (100 * r.step) / r.total_steps) : 0;
+        const statusCls = pct >= 100 ? "done" : "running";
+        const audioHtml = (r.samples || []).map(s =>
+          `<div class="meta" style="margin-top:6px">${esc(s.name)}<audio controls src="${esc(s.url)}"></audio></div>`
+        ).join("");
+        return `<div class="run-box">
+          <div class="row">
+            <strong>${esc(r.name)}</strong>
+            <span class="badge ${statusCls}">${r.step} / ${r.total_steps || "?"} steps (${pct.toFixed(1)}%)</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill gpu" style="width:${pct.toFixed(1)}%"></div></div>
+          <div class="stats">
+            <span>Device: <strong>${esc(r.device_name || r.device || "unknown")}</strong></span>
+            <span>Precision: <strong>${esc(r.precision || "—")}</strong></span>
+            <span>Loss: <strong>${r.last_loss != null ? r.last_loss.toFixed(4) : "—"}</strong></span>
+            <span>ETA: <strong>${fmtEta(r.eta_seconds)}</strong></span>
+            <span>Category: <strong>${esc(r.category || "—")}</strong></span>
+          </div>
+          ${sparkline(r.history)}
+          ${audioHtml}
+        </div>`;
+      }).join("");
+    }
+
+    function render(data) {
+      document.getElementById("title").textContent = `${data.project || "Dracarys TTS"} — Live Progress`;
+      document.getElementById("subtitle").textContent = data.remote ? `Remote: ${data.remote}` : "";
+      document.getElementById("phase-text").textContent = data.current_phase || "Pipeline Progress";
+      document.getElementById("overall-pct").textContent = `${data.overall_percent ?? 0}%`;
+      document.getElementById("overall-bar").style.width = `${data.overall_percent ?? 0}%`;
+      document.getElementById("updated-at").textContent = data.updated_at ? `Updated: ${data.updated_at}` : "";
+      document.getElementById("colab-note").textContent = data.colab_note || "";
+
+      const stagesEl = document.getElementById("stages");
+      stagesEl.innerHTML = (data.stages || []).map(s => `
+        <div class="stage">
+          <div class="row">
+            <span class="stage-title">${esc(s.name)}</span>
+            <div>
+              <span class="where">${esc(s.where)}</span>
+              <span class="badge ${esc(s.status)}">${esc(s.status)} · ${s.percent ?? 0}%</span>
+            </div>
+          </div>
+          <div class="stage-detail">${esc(s.detail)}</div>
+          <div class="mini-track">
+            <div class="mini-fill ${s.status === "done" ? "done-fill" : ""}" style="width:${s.percent ?? 0}%"></div>
+          </div>
+        </div>
+      `).join("");
+
+      renderRuns(localRuns.length ? localRuns : (data.runs || []));
+    }
+
+    async function poll() {
+      const pollEl = document.getElementById("poll-state");
+      try {
+        let res = await fetch("/api/status", { cache: "no-store" });
+        if (!res.ok) res = await fetch("./status.json", { cache: "no-store" });
+        const data = await res.json();
+        render(data);
+        pollEl.textContent = `Live · refreshed ${new Date().toLocaleTimeString()}`;
+      } catch {
+        pollEl.textContent = "Opened directly (use folder picker or scripts/dashboard.py for auto-poll)";
+      }
+    }
+
+    // Browser folder picker fallback so Colab runs can be inspected even via file://
+    document.getElementById("folder-picker").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      const byRun = new Map();
+      for (const f of files) {
+        const parts = f.webkitRelativePath.split("/");
+        const runName = parts.length >= 2 ? parts[parts.length - 2] : "selected-run";
+        if (!byRun.has(runName)) byRun.set(runName, { name: runName, samples: [] });
+        const entry = byRun.get(runName);
+        if (f.name === "run.json") entry.runFile = f;
+        else if (f.name === "metrics.jsonl") entry.metricsFile = f;
+        else if (f.name.endsWith(".wav")) entry.samples.push({ name: f.name, url: URL.createObjectURL(f) });
+      }
+      const parsed = [];
+      for (const entry of byRun.values()) {
+        if (!entry.runFile && !entry.metricsFile) continue;
+        const run = entry.runFile ? JSON.parse(await entry.runFile.text()) : {};
+        const lines = entry.metricsFile ? (await entry.metricsFile.text()).trim().split("\n").filter(Boolean) : [];
+        const rows = [];
+        for (const line of lines) {
+          try { rows.push(JSON.parse(line)); } catch {}
+        }
+        const last = rows[rows.length - 1] || {};
+        const session = (run.sessions || [])[(run.sessions || []).length - 1] || {};
+        const total = run?.config?.optim?.steps || 0;
+        const step = last.step || 0;
+        const eta = last.session_seconds && step > (session.first_step || 1)
+          ? (last.session_seconds / (step - (session.first_step || 1) + 1)) * Math.max(0, total - step)
+          : null;
+        parsed.push({
+          name: entry.name,
+          step,
+          total_steps: total,
+          last_loss: last.loss ?? null,
+          device: session.device,
+          device_name: session.device_name,
+          precision: session.precision,
+          category: run.category || "A",
+          eta_seconds: eta,
+          history: rows.slice(-200).filter(x => typeof x.loss === "number"),
+          samples: entry.samples,
+        });
+      }
+      localRuns = parsed;
+      renderRuns(localRuns);
+    });
+
+    poll();
+    setInterval(poll, 2000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Fast 10-clip overfit sanity check on CSS10 Hungarian (verify alignment & mel drop before full run).
+seed = 0
+eval_every = 200
+manifest = "/content/data/processed/css10-hungarian/manifest.jsonl"
+val_split = ""
+max_train_utterances = 10
+
+[model]
+n_mels = 80
+hidden = 192
+encoder_layers = 4
+encoder_heads = 2
+decoder_channels = 128
+speaker_dim = 64
+dropout = 0.0
+sigma_min = 1e-4
+
+[optim]
+steps = 1000
+batch_size = 8
+accumulate = 1
+learning_rate = 1e-3
+warmup_steps = 50
+weight_decay = 0.01
+clip_norm = 5.0

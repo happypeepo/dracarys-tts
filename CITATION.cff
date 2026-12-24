@@ -1,0 +1,7 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it."
+title: "High Valyrian Speech: low-resource speech technology for a constructed language"
+type: software
+version: 0.1.0
+authors:
+  - alias: happypeepo

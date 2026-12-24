@@ -1,0 +1,24 @@
+# Single-speaker Matcha-TTS on CSS10 Hungarian (22.05 kHz, shared phoneme vocabulary).
+seed = 0
+eval_every = 1000
+manifest = "/content/data/processed/css10-hungarian/manifest.jsonl"
+val_split = "validation"
+
+[model]
+n_mels = 80
+hidden = 192
+encoder_layers = 6
+encoder_heads = 2
+decoder_channels = 128
+speaker_dim = 64
+dropout = 0.1
+sigma_min = 1e-4
+
+[optim]
+steps = 60000
+batch_size = 16
+accumulate = 1
+learning_rate = 5e-4
+warmup_steps = 1000
+weight_decay = 0.01
+clip_norm = 5.0

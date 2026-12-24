@@ -1,0 +1,218 @@
+# Machine-readable High Valyrian phonology. The phonemizer reads the grapheme table from here,
+# so this file is the implementation, not a description of it.
+#
+# status: "confirmed" = stated by the language's creator, or by two agreeing sources
+#         "uncertain" = one non-creator source, or the source itself hedges
+#         "contested" = sources disagree; `note` says how, and what we do
+# When an unconfirmed rule changes how a word is transcribed, the word's `notes` name it. The
+# choices that touch nearly every word are not repeated there: vowel.mid_quality, the j, v and r
+# allophony rules, and stress.monosyllable.
+
+[meta]
+language = "High Valyrian"
+variety = "classical"
+version = 1
+
+[sources.guide_hotd]
+title = "High Valyrian Pronunciation Guide (House of the Dragon)"
+author = "David J. Peterson"
+url = "https://dedalvs.com/work/house-of-the-dragon/misc/pronunciation_guide.pdf"
+accessed = 2026-12-25
+
+[sources.guide_got]
+title = "High Valyrian Pronunciation (Game of Thrones)"
+author = "David J. Peterson"
+url = "https://dedalvs.com/work/game-of-thrones/misc/hv_pronunciation.pdf"
+accessed = 2026-12-25
+
+[sources.commands]
+title = "High Valyrian Dragon Commands, Version 2"
+author = "David J. Peterson"
+url = "https://dedalvs.com/work/house-of-the-dragon/misc/dragon_commands_v2.pdf"
+accessed = 2026-12-25
+
+[sources.scripts]
+title = "Master Dialogue for Game of Thrones Seasons 3 through 8"
+author = "David J. Peterson"
+url = "https://dedalvs.com/work/game-of-thrones/game_of_thrones_master_dialogue.pdf"
+accessed = 2026-12-25
+
+[sources.wiki]
+title = "Appendix:High Valyrian pronunciation, revision 1296428"
+author = "The Languages of David and Jessie Peterson (wiki contributors)"
+url = "https://wiki.languageinvention.com/index.php?title=Appendix:High_Valyrian_pronunciation&oldid=1296428"
+accessed = 2026-12-25
+
+[sources.wiki_module]
+title = "Module:hv-pronunc (the wiki's IPA generator)"
+author = "wiki contributors, after User:Sware on Linguifex"
+url = "https://wiki.languageinvention.com/Module:hv-pronunc"
+accessed = 2026-12-25
+
+# --- Graphemes -------------------------------------------------------------------------------
+# Long vowels are not listed: a macron on any vowel adds length (rule "vowel.length").
+
+[vowels]
+a = "a"
+e = "e"
+i = "i"
+o = "o"
+u = "u"
+y = "y"
+
+[consonants]
+b = "b"
+d = "d"
+g = "g"
+gh = "ɣ"
+h = "h"
+j = "ɟ"
+k = "k"
+l = "l"
+lj = "ʎ"
+m = "m"
+n = "n"
+"ñ" = "ɲ"
+p = "p"
+q = "q"
+r = "r"
+rh = "r̥"
+s = "s"
+t = "t"
+v = "v"
+z = "z"
+
+# Only in borrowings. The wiki says their realisation varies between speakers.
+[loan_consonants]
+f = "f"
+kh = "x"
+sh = "ʃ"
+th = "θ"
+
+# Spellings with weak support: one source each. Each use is reported in the word's notes.
+[uncertain_consonants]
+mh = "m" # wiki_module only, e.g. Mhysa
+vh = "v" # wiki: may be archaic /f/, but the classical form of Vhagar is Vagar (also in commands)
+
+# --- Rules -----------------------------------------------------------------------------------
+
+[rules."vowel.length"]
+statement = "A macron marks a long vowel: same quality, held about twice as long."
+status = "confirmed"
+sources = ["guide_hotd", "guide_got", "wiki"]
+
+[rules."vowel.mid_quality"]
+statement = "Short e and o are [e] and [o], like their long counterparts."
+status = "contested"
+sources = ["guide_hotd", "wiki", "guide_got"]
+note = "guide_got gives short e as [ɛ] ('get'); the later guide_hotd says 'gate' and the wiki says /e/. We follow the later two. One symbol covers both, so models are unaffected; recordings should be consistent."
+
+[rules."vowel.falling_diphthong"]
+statement = "a or ā followed by short e or o is one heavy syllable: ae, āe, ao, āo."
+status = "confirmed"
+sources = ["wiki", "guide_got", "commands"]
+note = "The creator's transcriptions agree: DAOR, NAE-jot, do.vao.ˈgeː.dys."
+
+[rules."vowel.rising_diphthong"]
+statement = "Short i or u followed by a, e or o (short or long) counts as one vowel for stress."
+status = "contested"
+sources = ["guide_hotd", "wiki", "scripts", "commands"]
+note = "All sources agree on the stress effect for i- (the guide lists only ia, ie, io; the wiki adds u- and long vowels). They differ on the sound: the wiki has one syllable, while the scripts write va-LI-ri-o and commands writes Nin-ki-ot. We write one syllable with a non-syllabic glide. Check against recordings."
+
+[rules."vowel.daor"]
+statement = "daor may be one syllable or two, da.ˈo(ː)r."
+status = "uncertain"
+sources = ["wiki", "commands"]
+note = "We use one syllable, matching /DAOR/ in commands."
+
+[rules."vowel.hiatus"]
+statement = "Vowels that cannot form a diphthong are separate syllables."
+status = "confirmed"
+sources = ["wiki", "wiki_module"]
+
+[rules."vowel.triple"]
+statement = "Three vowels in a row are grouped left to right."
+status = "uncertain"
+sources = []
+note = "No source covers this. The wiki module makes i+ae one syllable, but the wiki's own maximal syllable allows only two vowels."
+
+[rules."vowel.iu"]
+statement = "i next to u with at least one of them short does not occur in native words."
+status = "uncertain"
+sources = ["wiki"]
+note = "Reported when seen: it usually means a typo or a loanword."
+
+[rules."consonant.geminate"]
+statement = "A doubled consonant is held longer. A doubled digraph doubles only its first letter: kkh, ggh."
+status = "confirmed"
+sources = ["guide_hotd", "guide_got"]
+
+[rules."consonant.geminate_unattested"]
+statement = "t n s l r m d k (and non-standardly z) are the attested geminates."
+status = "uncertain"
+sources = ["wiki"]
+note = "Others are still transcribed, but reported."
+
+[rules."consonant.nasal_place"]
+statement = "n becomes [ɲ] before palatals, [ŋ] before velars and [ɴ] before uvulars, within a word."
+status = "confirmed"
+sources = ["wiki", "guide_hotd"]
+note = "guide_hotd confirms the palatal case ('ñj may also be spelled nj'). Behaviour across word boundaries is undocumented, so we do not apply it there."
+
+[rules."consonant.j_allophony"]
+statement = "Classical j is [ɟ] everywhere; other varieties use [dʒ], [ʒ] or [j]."
+status = "contested"
+sources = ["wiki", "guide_got", "guide_hotd"]
+note = "Both guides describe 'jam' alone and 'genre' or 'yellow' in clusters, with no exact rule. We transcribe one symbol; the recording protocol must pick a realisation."
+
+[rules."consonant.v_allophony"]
+statement = "Classical v is [v] everywhere; other varieties use [w], [ɥ] or [ʋ]."
+status = "contested"
+sources = ["wiki", "guide_hotd"]
+note = "guide_hotd says 'often like w in consonant clusters', without an exact rule. One symbol, as for j."
+
+[rules."consonant.r_allophony"]
+statement = "Classical r is a trill [r]; a tap [ɾ] occurs, especially after a stop."
+status = "contested"
+sources = ["wiki", "guide_got", "guide_hotd"]
+note = "guide_got has the tap between consonants, yet writes Loraq with one between vowels. One symbol, as for j."
+
+[rules."consonant.uncertain_spelling"]
+statement = "mh is /m/ and vh is /v/."
+status = "uncertain"
+sources = ["wiki_module", "wiki"]
+
+[rules."syllable.onset"]
+statement = "Between vowels the onset is one consonant, or a stop plus l, r, rh, s or z. Anything before that closes the previous syllable."
+status = "confirmed"
+sources = ["wiki", "commands"]
+note = "The wiki says 'a liquid or a sibilant'. Whether that covers lj and sh is unstated, so we leave them out, as its module does. commands agrees on EM-brot, IĒ-drot, HEG-nīr, PAK-tot."
+
+[rules."syllable.q_onset"]
+statement = "q behaves like the other stops in onsets: V.qrV."
+status = "uncertain"
+sources = ["wiki"]
+note = "The wiki calls this likely, and qr- and ql- begin words. Its module instead splits q.r."
+
+[rules."syllable.phonotactics"]
+statement = "Words end in a vowel, s, m, n, t, z, l, r or ks, and lj, h and rh do not close syllables."
+status = "uncertain"
+sources = ["wiki"]
+note = "Violations are transcribed but reported: they usually mean a loanword or a typo. guide_hotd describes word-final h, so this is not a hard error."
+
+[rules."stress.default"]
+statement = "Stress the penult, unless it is light and the antepenult is heavy: then stress the antepenult. A syllable is light only if it ends in a short vowel or short rising diphthong."
+status = "confirmed"
+sources = ["guide_hotd", "wiki", "commands"]
+
+[rules."stress.monosyllable"]
+statement = "One-syllable words get no stress mark."
+status = "uncertain"
+sources = ["wiki_module"]
+note = "A notation choice. Sentence-level prominence is undocumented."
+
+[rules."stress.lexical"]
+statement = "Imperatives and coordinated words take final stress; borrowings keep their original stress."
+status = "confirmed"
+sources = ["guide_hotd", "wiki", "commands"]
+note = "Spelling does not reveal this. Mark it with an acute accent (sōvḗs) or in the lexicon. Unmarked words get the default rule."

@@ -1,0 +1,102 @@
+# English corpora for proving the pipeline before scarce High Valyrian data exists.
+# Sizes are what the servers report, licences come from the official pages, and md5 values from the
+# published md5sum files.
+# Checked 2026-12-25. Nothing here downloads unless you run `hv dataset fetch NAME --yes`.
+
+[mini-librispeech-dev]
+url = "https://www.openslr.org/resources/31/dev-clean-2.tar.gz"
+page = "https://www.openslr.org/31/"
+license = "CC-BY-4.0"
+bytes = 126046265
+md5 = "6d7ab67ac6a1d2c993d050e16d61080d"
+use = "Offline CTC baseline: validation"
+
+[mini-librispeech-train]
+url = "https://www.openslr.org/resources/31/train-clean-5.tar.gz"
+page = "https://www.openslr.org/31/"
+license = "CC-BY-4.0"
+bytes = 332954390
+md5 = "5df7d4e78065366204ca6845bb08f490"
+use = "Offline CTC baseline: training"
+
+[librispeech-dev-clean]
+url = "https://www.openslr.org/resources/12/dev-clean.tar.gz"
+page = "https://www.openslr.org/12/"
+license = "CC-BY-4.0"
+bytes = 337926286
+md5 = "42e2234ba48799c1f50f24a7926300a1"
+use = "Comparison with published results"
+
+[librispeech-test-clean]
+url = "https://www.openslr.org/resources/12/test-clean.tar.gz"
+page = "https://www.openslr.org/12/"
+license = "CC-BY-4.0"
+bytes = 346663984
+md5 = "32fa31d27d2e1cad72775fee3f4849a9"
+use = "Comparison with published results"
+
+[librispeech-train-100]
+url = "https://www.openslr.org/resources/12/train-clean-100.tar.gz"
+page = "https://www.openslr.org/12/"
+license = "CC-BY-4.0"
+bytes = 6387309499
+md5 = "2a93770f6d5c6c964bc36631d331a522"
+use = "Data-size curves on a known language"
+
+[ljspeech]
+url = "https://data.keithito.com/data/speech/LJSpeech-1.1.tar.bz2"
+page = "https://keithito.com/LJ-Speech-Dataset/"
+license = "Public domain in the US"
+bytes = 2748572632
+use = "TTS baseline. No published checksum, so only the size is verified."
+
+[css10-hungarian]
+url = "https://huggingface.co/datasets/KTH/hungarian-single-speaker-tts"
+page = "https://huggingface.co/datasets/KTH/hungarian-single-speaker-tts"
+license = "CC0-1.0"
+bytes = 2470000000
+use = "Donor TTS: 1 speaker, ~10 h, all 6 long vowels + ny, gy"
+hf_repo = "KTH/hungarian-single-speaker-tts"
+hf_subdir = "data"
+source = "css10-hungarian"
+language = "hungarian"
+
+[clartts]
+url = "https://huggingface.co/datasets/MBZUAI/ClArTTS"
+page = "https://huggingface.co/datasets/MBZUAI/ClArTTS"
+license = "CC-BY-4.0"
+bytes = 6400000000
+use = "Donor TTS: 1 speaker, ~12 h Classical Arabic with diacritics (q, gh)"
+hf_repo = "MBZUAI/ClArTTS"
+hf_subdir = "data"
+source = "clartts"
+language = "arabic"
+
+[vox-classica-latin]
+url = "https://huggingface.co/datasets/Ken-Z/Latin-Audio"
+page = "https://huggingface.co/datasets/Ken-Z/Latin-Audio"
+license = "CC-BY-4.0"
+bytes = 15200000000
+use = "Donor TTS: ~73 h Latin (vowel length, geminates, stress)"
+hf_repo = "Ken-Z/Latin-Audio"
+hf_subdir = "data"
+source = "vox-classica-latin"
+language = "latin"
+
+[italian-female-mdc]
+url = "https://mozilladatacollective.com/datasets/cmoiuyem401j5mr07s0jx8rqr"
+page = "https://mozilladatacollective.com/datasets/cmoiuyem401j5mr07s0jx8rqr"
+license = "Apache-2.0"
+bytes = 680000000
+use = "Donor TTS: 1 speaker, ~10 h Italian (lj, ñ, geminates); manual/browser download if gated"
+source = "italian-female-mdc"
+language = "italian"
+
+[talromur-1]
+url = "https://repository.clarin.is/repository/xmlui/handle/20.500.12537/330"
+page = "https://repository.clarin.is/repository/xmlui/handle/20.500.12537/330"
+license = "CC-BY-4.0"
+bytes = 2000000000
+use = "Donor TTS: studio Icelandic voices (rh, gh); select voice zip on page"
+source = "talromur-1"
+language = "icelandic"

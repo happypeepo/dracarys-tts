@@ -1,0 +1,82 @@
+{
+  "updated_at": "2026-12-25T02:25:00+05:30",
+  "project": "dracarys-tts (high-valyrian-speech)",
+  "remote": "https://github.com/happypeepo/dracarys-tts.git",
+  "overall_percent": 70,
+  "current_phase": "100% of Stages 1–4 code complete & Colab-ready (waiting on commit/push & Colab Pro launch)",
+  "colab_note": "Live dashboard running on http://127.0.0.1:8787. Both Matcha-TTS and HiFi-GAN now write a rolling latest_sample.wav at every checkpoint so you can listen live as Colab trains. Next: approve commit/push (or bundle) + launch notebooks/colab/train_tts.ipynb on Colab Pro GPU.",
+  "stages": [
+    {
+      "id": "wave0",
+      "name": "Wave 0 — Shared Contracts",
+      "where": "Mac (local)",
+      "status": "done",
+      "percent": 100,
+      "detail": "Append-only SHARED_SYMBOLS (49 HV + 28 donor IPA), multi-language manifest, pyarrow tts-data extra in uv.lock. 178 tests passing."
+    },
+    {
+      "id": "worker-data",
+      "name": "Wave 1 · Data Pipeline",
+      "where": "Mac (code only)",
+      "status": "done",
+      "percent": 100,
+      "detail": "Done: HF Parquet fetch, 22.05 kHz WAV preparation, multi-donor merger, and unit tests (36 passed)."
+    },
+    {
+      "id": "worker-g2p",
+      "name": "Wave 1 · Donor G2P (5 languages)",
+      "where": "Mac (code only)",
+      "status": "done",
+      "percent": 100,
+      "detail": "Done: Hungarian, Italian, Classical Arabic, Icelandic, and Classical Latin phonemizers mapped to SHARED_SYMBOLS (224 passed)."
+    },
+    {
+      "id": "worker-matcha",
+      "name": "Wave 1 · Matcha-TTS From Scratch",
+      "where": "Mac (code only)",
+      "status": "done",
+      "percent": 100,
+      "detail": "Done: MAS (brute-force tested), Transformer encoder, duration predictor, OT-CFM 1D U-Net decoder, resumable trainer, configs (23 passed)."
+    },
+    {
+      "id": "worker-vocoder",
+      "name": "Wave 1 · HiFi-GAN Vocoder + Colab Notebook",
+      "where": "Mac (code only)",
+      "status": "done",
+      "percent": 100,
+      "detail": "Done: HiFi-GAN generator/MPD/MSD, Griffin-Lim fallback, resumable vocoder trainer, synth.py, and train_tts.ipynb (10 passed)."
+    },
+    {
+      "id": "wave2",
+      "name": "Wave 2 — CLI Wiring & Full Verification",
+      "where": "Mac (local)",
+      "status": "done",
+      "percent": 100,
+      "detail": "Done: hv CLI wired (prepare, merge, train tts/vocoder, synth), Colab notebook configured for dracarys-tts remote, 341 tests passing, STATUS and journal updated."
+    },
+    {
+      "id": "colab-s12",
+      "name": "Colab Stage 1–2 — CSS10 Hungarian Fetch + 10-Clip Overfit Gate",
+      "where": "Colab Pro GPU",
+      "status": "pending",
+      "percent": 0,
+      "detail": "Download ~2.47 GB to /content/data/ (needs your approval), prepare 22.05 kHz WAVs, pass 10-clip overfit test."
+    },
+    {
+      "id": "colab-s3",
+      "name": "Colab Stage 3 — First Real Voice (Hungarian Matcha-TTS + HiFi-GAN)",
+      "where": "Colab Pro GPU",
+      "status": "pending",
+      "percent": 0,
+      "detail": "Train Matcha-TTS and HiFi-GAN from random weights; checkpoints + sample WAVs stream to Google Drive."
+    },
+    {
+      "id": "colab-s4",
+      "name": "Colab Stage 4 — Multi-Donor Zero-Data High Valyrian Voice",
+      "where": "Colab Pro GPU",
+      "status": "pending",
+      "percent": 0,
+      "detail": "Add Italian, Arabic (q, gh), Icelandic (rh, gh), and Latin in SHARED_SYMBOLS -> synthesize full High Valyrian."
+    }
+  ]
+}

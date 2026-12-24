@@ -1,0 +1,22 @@
+# Pipeline check on made-up patterns. Not a speech experiment.
+seed = 0
+eval_every = 50
+
+[model]
+n_mels = 80
+channels = 16
+hidden = 96
+layers = 1
+dropout = 0.1
+
+[data]
+kind = "synthetic"
+min_symbols = 4
+max_symbols = 12
+noise = 0.5
+
+[optim]
+steps = 300
+batch_size = 16
+learning_rate = 6e-3
+warmup_steps = 25

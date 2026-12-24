@@ -120,6 +120,9 @@ def read_parquet_records(
             raise ValueError(f"audio column {audio_col!r} not in {path.name}; columns: {names}")
 
         cols = [resolved_text, audio_col]
+        has_sr = "sampling_rate" in names
+        if has_sr and "sampling_rate" not in cols:
+            cols.append("sampling_rate")
         use_speaker = speaker_col is not None and speaker_col in names
         if use_speaker and speaker_col not in cols:
             cols.append(speaker_col)
@@ -130,10 +133,25 @@ def read_parquet_records(
                 if max_rows is not None and yielded >= max_rows:
                     return
                 audio = row[audio_col]
-                if isinstance(audio, dict):
+                if isinstance(audio, dict) and audio.get("bytes") is not None:
                     audio_bytes = audio.get("bytes")
                     audio_hint = audio.get("path") or ""
                     audio_suffix = Path(audio_hint).suffix or ".wav"
+                elif isinstance(audio, dict) and audio.get("array") is not None:
+                    buf = io.BytesIO()
+                    sr = int(audio.get("sampling_rate") or row.get("sampling_rate") or 22_050)
+                    sf.write(
+                        buf, np.asarray(audio["array"], dtype="float32"), sr, format="WAV",
+                        subtype="FLOAT",
+                    )  # fmt: skip
+                    audio_bytes, audio_suffix = buf.getvalue(), ".wav"
+                elif isinstance(audio, list):
+                    buf = io.BytesIO()
+                    sr = int(row["sampling_rate"]) if has_sr and row["sampling_rate"] else 22_050
+                    sf.write(
+                        buf, np.asarray(audio, dtype="float32"), sr, format="WAV", subtype="FLOAT"
+                    )
+                    audio_bytes, audio_suffix = buf.getvalue(), ".wav"
                 else:
                     audio_bytes = audio
                     audio_suffix = ".wav"

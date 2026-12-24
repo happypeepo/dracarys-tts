@@ -203,7 +203,12 @@ def _export_sample(
     spk = _speaker_ids(batch, speakers, device, strict=False)
     gen = torch.Generator(device=device).manual_seed(seed)
     mels, mel_lengths = model.synthesize(
-        batch.tokens.to(device), batch.token_lengths.to(device), speaker_ids=spk, generator=gen
+        batch.tokens.to(device),
+        batch.token_lengths.to(device),
+        speaker_ids=spk,
+        n_steps=20,
+        temperature=0.667,
+        generator=gen,
     )
     wav = griffin_lim(mels[:, : int(mel_lengths[0])], TTS_22K, n_iter=16)[0].cpu().numpy()
     tmp = out / "latest_sample.tmp.wav"

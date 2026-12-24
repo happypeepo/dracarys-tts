@@ -44,9 +44,9 @@ def synthesize_text(
     language: str = "high_valyrian",
     speaker: str | None = None,
     device: str = "auto",
-    n_steps: int = 10,
+    n_steps: int = 20,
     length_scale: float = 1.0,
-    temperature: float = 1.0,
+    temperature: float = 0.667,
     seed: int = 0,
 ) -> tuple[np.ndarray, int]:
     """Synthesize `text` into `(waveform_1d_float32, sample_rate)`.

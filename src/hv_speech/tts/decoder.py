@@ -101,6 +101,20 @@ class CFMDecoder(nn.Module):
         self.downsample1 = nn.Conv1d(channels * 2, channels * 2, kernel_size=3, stride=2, padding=1)
 
         self.mid = _MaskedResBlock1D(channels * 2, channels * 2, cond_dim, dropout)
+        # Bottleneck self-attention gives the flow decoder global sentence prosody and smooth
+        # pitch/phrasing contours across seconds (as in Matcha-TTS), at 1/4 frame resolution.
+        attn_layer = nn.TransformerEncoderLayer(
+            d_model=channels * 2,
+            nhead=4,
+            dim_feedforward=channels * 4,
+            dropout=dropout,
+            activation="gelu",
+            batch_first=True,
+            norm_first=True,
+        )
+        self.mid_attn = nn.TransformerEncoder(
+            attn_layer, num_layers=2, norm=nn.LayerNorm(channels * 2), enable_nested_tensor=False
+        )
 
         self.upsample1 = nn.Conv1d(channels * 2, channels * 2, kernel_size=3, padding=1)
         self.up1 = _MaskedResBlock1D(channels * 4, channels * 2, cond_dim, dropout)
@@ -147,6 +161,8 @@ class CFMDecoder(nn.Module):
         h = self.downsample1(s1 * m1) * m2
 
         h = self.mid(h, cond, m2)
+        m2_valid = _frame_mask(padded_len // 4, len2, x.device)
+        h = self.mid_attn(h.transpose(1, 2), src_key_padding_mask=~m2_valid).transpose(1, 2) * m2
 
         h = F.interpolate(h, scale_factor=2, mode="nearest") * m1
         h = self.upsample1(h) * m1

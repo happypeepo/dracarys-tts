@@ -12,6 +12,7 @@ import platform
 import subprocess
 import time
 import tomllib
+from functools import lru_cache
 from itertools import chain
 from pathlib import Path
 
@@ -114,15 +115,22 @@ def vocoder_lr(step: int, optim: VocoderOptimConfig) -> float:
     return optim.learning_rate * (optim.lr_decay**step)
 
 
-def _read_mono(path: Path, utterance_id: str) -> np.ndarray:
-    if not path.is_file():
-        raise FileNotFoundError(f"{utterance_id}: audio file not found: {path}")
+@lru_cache(maxsize=4096)
+def _read_mono_cached(path_str: str, mtime_ns: int, utterance_id: str) -> np.ndarray:
+    del mtime_ns  # cache key invalidation only
+    path = Path(path_str)
     samples, rate = sf.read(path, dtype="float32", always_2d=True)
     if rate != TTS_22K.sample_rate:
         raise ValueError(f"{utterance_id}: audio is {rate} Hz, expected {TTS_22K.sample_rate} Hz")
     if not len(samples) or not np.isfinite(samples).all():
         raise ValueError(f"{utterance_id}: audio is empty or contains non-finite samples")
     return samples.mean(axis=1)
+
+
+def _read_mono(path: Path, utterance_id: str) -> np.ndarray:
+    if not path.is_file():
+        raise FileNotFoundError(f"{utterance_id}: audio file not found: {path}")
+    return _read_mono_cached(str(path), path.stat().st_mtime_ns, utterance_id)
 
 
 def _sample_batch(

@@ -230,6 +230,23 @@ def _synth(args) -> int:
     return 0
 
 
+def _eval_tts(args) -> int:
+    from .evaluation.tts_bench import benchmark_tts
+
+    report = benchmark_tts(
+        args.tts,
+        args.vocoder,
+        args.manifest,
+        speaker=args.speaker,
+        device=args.device,
+        out_dir=args.out_dir,
+        n_steps=args.steps,
+        temperature=args.temperature,
+    )
+    _show(report)
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="hv", description="High Valyrian speech research tools")
     top = parser.add_subparsers(required=True, metavar="COMMAND")
@@ -311,10 +328,21 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--speaker", help="speaker id from checkpoint")
     p.add_argument("--out", type=Path, required=True, help="output WAV file")
     p.add_argument("--device", default="auto", choices=("auto", "cpu", "mps", "cuda"))
-    p.add_argument("--steps", type=int, default=10, help="ODE sampling steps")
+    p.add_argument("--steps", type=int, default=20, help="ODE sampling steps")
     p.add_argument("--length-scale", type=float, default=1.0)
-    p.add_argument("--temperature", type=float, default=1.0)
+    p.add_argument("--temperature", type=float, default=0.667)
     p.add_argument("--seed", type=int, default=0)
+
+    ev = top.add_parser("eval", help="Evaluation benchmarks").add_subparsers(required=True)
+    p = add(ev, "tts", _eval_tts, "Benchmark Matcha-TTS + HiFi-GAN voice quality and HV contrasts")
+    p.add_argument("--tts", type=Path, required=True)
+    p.add_argument("--vocoder", type=Path, required=True)
+    p.add_argument("--manifest", type=Path, required=True)
+    p.add_argument("--speaker", help="speaker id for High Valyrian synthesis")
+    p.add_argument("--out-dir", type=Path, help="save benchmark.json and showcase WAVs here")
+    p.add_argument("--device", default="auto", choices=("auto", "cpu", "mps", "cuda"))
+    p.add_argument("--steps", type=int, default=20)
+    p.add_argument("--temperature", type=float, default=0.667)
     return parser
 
 

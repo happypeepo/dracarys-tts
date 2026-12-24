@@ -1,23 +1,23 @@
-# Compact HiFi-GAN vocoder (22.05 kHz, 80-bin mel, 256-sample hop).
+# HiFi-GAN vocoder (22.05 kHz, 80-bin mel, 256-sample hop, channels=256 for natural harmonics).
 # Converts Matcha-TTS log-mel spectrograms into waveforms.
 seed = 0
 eval_every = 2000
-manifest = "/content/data/processed/css10-hungarian/manifest.jsonl"
+manifest = "/content/data/processed/multidonor/manifest.jsonl"
 segment_size = 8192
 mel_loss_weight = 45.0
 fm_loss_weight = 2.0
 
 [model]
 n_mels = 80
-channels = 128
+channels = 256
 upsample_rates = [8, 8, 2, 2]
 upsample_kernels = [16, 16, 4, 4]
 resblock_kernels = [3, 7, 11]
 
 [optim]
-steps = 100000
+steps = 40000
 batch_size = 16
 learning_rate = 2e-4
 betas = [0.8, 0.99]
-lr_decay = 0.99998
+lr_decay = 0.99995
 weight_decay = 0.0

@@ -185,10 +185,10 @@ def test_train_vocoder_save_and_resume_identical(tmp_path):
 
 def test_vocoder_22k_config_loads():
     cfg = VocoderTrainConfig.from_toml(REPO_ROOT / "configs" / "tts" / "vocoder_22k.toml")
-    assert cfg.manifest == "/content/data/processed/css10-hungarian/manifest.jsonl"
+    assert cfg.manifest == "/content/data/processed/multidonor/manifest.jsonl"
     assert cfg.segment_size == 8192
-    assert cfg.model.channels == 128
-    assert cfg.optim.steps == 100_000
+    assert cfg.model.channels == 256
+    assert cfg.optim.steps == 40_000
     assert cfg.optim.batch_size == 16
     assert cfg.optim.learning_rate == pytest.approx(2e-4)
 

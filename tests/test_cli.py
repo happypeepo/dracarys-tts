@@ -192,3 +192,30 @@ def test_tts_vocoder_and_synth_cli_end_to_end(tmp_path):
         == 0
     )
     assert sf.info(hu_wav).samplerate == 22_050
+
+    bench_dir = tmp_path / "bench"
+    assert (
+        main(
+            [
+                "eval",
+                "tts",
+                "--tts",
+                str(tts_out / "last.pt"),
+                "--vocoder",
+                str(voc_out / "last.pt"),
+                "--manifest",
+                str(manifest),
+                "--out-dir",
+                str(bench_dir),
+                "--device",
+                "cpu",
+                "--steps",
+                "2",
+            ]
+        )
+        == 0
+    )
+    bench = json.loads((bench_dir / "benchmark.json").read_text("utf-8"))
+    assert bench["vocoder_val"]["mel_l1"] > 0
+    assert len(bench["hv_duration_contrast"]["vowels"]) == 6
+    assert (bench_dir / "valar_morghulis.wav").is_file()

@@ -9,16 +9,16 @@ n_mels = 80
 hidden = 192
 encoder_layers = 6
 encoder_heads = 2
-decoder_channels = 128
+decoder_channels = 256
 speaker_dim = 64
 dropout = 0.1
 sigma_min = 1e-4
 
 [optim]
-steps = 100000
-batch_size = 16
+steps = 50000
+batch_size = 24
 accumulate = 1
 learning_rate = 5e-4
-warmup_steps = 2000
+warmup_steps = 1500
 weight_decay = 0.01
 clip_norm = 5.0

@@ -294,6 +294,11 @@ def test_prepare_manifest_filters_splits_and_validates(tmp_path):
                 "audio_path": make_file("bad.wav", tone(1.0, 16_000, hz=330.0, seed=52)),
             },
             {
+                "utterance_id": "too-dense",
+                "text": "DENSE_TOKEN",
+                "audio_path": make_file("dense.wav", tone(0.6, 16_000, hz=340.0, seed=53)),
+            },
+            {
                 "utterance_id": "dup-a",
                 "text": "Egyedi szöveg",
                 "audio_bytes": _wav_bytes(dup_samples, 16_000),
@@ -309,6 +314,8 @@ def test_prepare_manifest_filters_splits_and_validates(tmp_path):
     def phonemize_hu(text: str) -> str:
         if "BAD_TOKEN" in text:
             raise ValueError("unsupported token")
+        if "DENSE_TOKEN" in text:
+            return "a" * 200  # 200 phonemes in 0.6 s (~51 mel frames) cannot align
         return "ˈsiɒ"
 
     out_dir = tmp_path / "prepared"
@@ -331,10 +338,18 @@ def test_prepare_manifest_filters_splits_and_validates(tmp_path):
     assert summary["skipped"]["too_long"] == 1
     assert summary["skipped"]["silent"] == 1
     assert summary["skipped"]["phonemize_error"] == 1
+    assert summary["skipped"]["unalignable"] == 1
     assert summary["skipped"]["duplicate_audio"] == 1
 
     # Rejected WAVs must not be left on disk.
-    for rejected in ("short.wav", "long.wav", "silent.wav", "bad-g2p.wav", "dup-b.wav"):
+    for rejected in (
+        "short.wav",
+        "long.wav",
+        "silent.wav",
+        "bad-g2p.wav",
+        "too-dense.wav",
+        "dup-b.wav",
+    ):
         assert not (out_dir / "wav" / rejected).exists()
 
     rows, issues = validate(manifest_path, check_audio=True, sources=sources)

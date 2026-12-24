@@ -15,6 +15,8 @@ import numpy as np
 import soundfile as sf
 
 from ..audio.inspect import AudioThresholds, inspect_audio
+from ..audio.mel import TTS_22K
+from ..linguistics import tokenizer
 from ..linguistics.text import normalize as normalize_hv
 from .manifest import Language, Utterance, _leak_key, load, save
 
@@ -365,6 +367,14 @@ def prepare_manifest(
         if not phonemes or not phonemes.strip():
             wav_path.unlink(missing_ok=True)
             skipped["empty_phonemes"] += 1
+            continue
+
+        # Reject severely misaligned audiobook clips where text outnumbers acoustic frames
+        # (MAS requires at least one mel frame per phoneme token).
+        n_frames = int(round(info["duration"] * sample_rate)) // TTS_22K.hop_length
+        if len(tokenizer.split_shared(phonemes)) > n_frames:
+            wav_path.unlink(missing_ok=True)
+            skipped["unalignable"] += 1
             continue
 
         seen_ids.add(uid)

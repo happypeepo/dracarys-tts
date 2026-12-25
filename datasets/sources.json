@@ -571,6 +571,32 @@
     },
     "notes": "680 MB. Supplies lj and ñ, and double consonants."
   },
+  "cml-italian": {
+    "name": "CML-TTS Italian (LibriVox)",
+    "url": "https://huggingface.co/datasets/freds0/cml_tts_dataset_italian",
+    "author": "Oliveira et al. (CML-TTS, from LibriVox)",
+    "language": "Italian",
+    "content_type": "audiobook sentence clips",
+    "estimated_minutes": 8000,
+    "verified_minutes": null,
+    "transcripts": "yes",
+    "speakers": "many, numbered by client_id",
+    "recording_quality": "24 kHz LibriVox",
+    "license": "CC-BY-4.0",
+    "license_evidence": "CML-TTS paper and official OpenSLR/LibriVox release",
+    "training": "yes",
+    "redistribution": "yes",
+    "commercial": "yes",
+    "attribution": "CC BY, cite Oliveira et al. 2023",
+    "verified_on": "2026-12-26",
+    "acquisition": "donor-language subset on Colab",
+    "suitability": {
+      "tts": true,
+      "stt": true,
+      "evaluation": false
+    },
+    "notes": "Supplies clean short a/e/i/o/u, palatals ɲ/ʎ, affricate d͡ʒ, and all geminates (sː, lː, tː, nː)."
+  },
   "kazakhtts2": {
     "name": "KazakhTTS2",
     "url": "https://github.com/IS2AI/Kazakh_TTS",

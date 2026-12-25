@@ -210,20 +210,31 @@ def _train_vocoder(args) -> int:
 def _synth(args) -> int:
     import soundfile as sf
 
-    from .tts.synth import synthesize_text
+    if args.piper is not None:
+        from .tts.piper_ipa import synthesize_piper_ipa
 
-    wav, rate = synthesize_text(
-        args.text,
-        tts_checkpoint=args.tts,
-        vocoder_checkpoint=args.vocoder,
-        language=args.language,
-        speaker=args.speaker,
-        device=args.device,
-        n_steps=args.steps,
-        length_scale=args.length_scale,
-        temperature=args.temperature,
-        seed=args.seed,
-    )
+        wav, rate = synthesize_piper_ipa(
+            args.text,
+            args.piper,
+            length_scale=args.length_scale,
+        )
+    else:
+        if args.tts is None:
+            raise ValueError("pass either --tts (Matcha-TTS) or --piper (Piper ONNX voice)")
+        from .tts.synth import synthesize_text
+
+        wav, rate = synthesize_text(
+            args.text,
+            tts_checkpoint=args.tts,
+            vocoder_checkpoint=args.vocoder,
+            language=args.language,
+            speaker=args.speaker,
+            device=args.device,
+            n_steps=args.steps,
+            length_scale=args.length_scale,
+            temperature=args.temperature,
+            seed=args.seed,
+        )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     sf.write(args.out, wav, rate, subtype="PCM_16")
     print(f"wrote {args.out} ({len(wav) / rate:.2f} s at {rate} Hz)")
@@ -320,16 +331,17 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--resume", action="store_true", help="continue from OUT/last.pt")
     p.add_argument("--stop-at", type=int, metavar="STEP", help="end this session early")
 
-    p = add(top, "synth", _synth, "Synthesize speech from a Matcha-TTS checkpoint")
+    p = add(top, "synth", _synth, "Synthesize speech from Matcha-TTS or a Piper ONNX voice")
     p.add_argument("text")
-    p.add_argument("--tts", type=Path, required=True, help="Matcha-TTS last.pt checkpoint")
-    p.add_argument("--vocoder", type=Path, help="HiFi-GAN last.pt (omit for Griffin-Lim)")
+    p.add_argument("--tts", type=Path, help="Matcha-TTS last.pt checkpoint")
+    p.add_argument("--vocoder", type=Path, help="HiFi-GAN checkpoint (omit for Griffin-Lim)")
+    p.add_argument("--piper", type=Path, help="Category B Piper .onnx voice (uses HV IPA directly)")
     p.add_argument("--language", default="high_valyrian")
     p.add_argument("--speaker", help="speaker id from checkpoint")
     p.add_argument("--out", type=Path, required=True, help="output WAV file")
     p.add_argument("--device", default="auto", choices=("auto", "cpu", "mps", "cuda"))
     p.add_argument("--steps", type=int, default=20, help="ODE sampling steps")
-    p.add_argument("--length-scale", type=float, default=1.0)
+    p.add_argument("--length-scale", type=float, default=1.15)
     p.add_argument("--temperature", type=float, default=0.667)
     p.add_argument("--seed", type=int, default=0)
 

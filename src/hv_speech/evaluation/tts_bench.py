@@ -22,10 +22,10 @@ from ..data.manifest import load as load_manifest
 from ..hardware import pick_device
 from ..linguistics import tokenizer
 from ..tts.model import MatchaTTS
-from ..tts.synth import _resolve_speaker
+from ..tts.synth import _resolve_speaker, resolve_hv_symbols
 from ..tts.train import TTSTrainConfig, _encode_shared, build_model, evaluate
-from ..tts.train_vocoder import VocoderTrainConfig, _sample_batch, build_generator
-from ..tts.vocoder import mel_l1_loss
+from ..tts.train_vocoder import _sample_batch
+from ..tts.vocoder import load_vocoder_checkpoint, mel_l1_loss
 
 VOWEL_PAIRS: tuple[tuple[str, str, str], ...] = (
     ("a", "geva", "gevā"),
@@ -117,10 +117,14 @@ def _spectral_convergence(real_wav: Tensor, fake_wav: Tensor) -> float:
 
 @torch.no_grad()
 def _predicted_token_durations(
-    model: MatchaTTS, text: str, speaker_ids: Tensor | None, device: torch.device
+    model: MatchaTTS,
+    text: str,
+    speaker_ids: Tensor | None,
+    device: torch.device,
+    seen_symbols: set[str] | None = None,
 ) -> tuple[list[str], list[float]]:
-    syms = tokenizer.text_to_symbols(text, prosody=True)
-    ids = tokenizer.encode(syms)
+    syms = resolve_hv_symbols(tokenizer.text_to_symbols(text, prosody=True), seen_symbols)
+    ids = tokenizer.encode_shared(syms)
     tokens = torch.tensor([ids], dtype=torch.long, device=device)
     lengths = torch.tensor([len(ids)], dtype=torch.long, device=device)
     spk = model._speaker_embedding(speaker_ids)
@@ -139,6 +143,7 @@ def benchmark_tts(
     device: str = "auto",
     out_dir: Path | None = None,
     n_steps: int = 20,
+    length_scale: float = 1.15,
     temperature: float = 0.667,
     eval_batches: int = 8,
 ) -> dict:
@@ -147,17 +152,16 @@ def benchmark_tts(
     tts_state = torch.load(Path(tts_checkpoint), map_location=dev, weights_only=True)
     tts_cfg = TTSTrainConfig.model_validate(tts_state["config"])
     speakers = tts_state["speakers"]
+    seen_raw = tts_state.get("seen_symbols")
+    seen_symbols = set(seen_raw) if seen_raw is not None else None
     tts_model = build_model(
         tts_cfg, vocab=len(tts_state["symbols"]), n_speakers=max(1, len(speakers))
     ).to(dev)
     tts_model.load_state_dict(tts_state["model"])
     tts_model.eval()
 
-    voc_state = torch.load(Path(vocoder_checkpoint), map_location=dev, weights_only=True)
-    voc_cfg = VocoderTrainConfig.model_validate(voc_state["config"])
-    vocoder = build_generator(voc_cfg.model).to(dev)
-    vocoder.load_state_dict(voc_state["generator"])
-    vocoder.eval()
+    vocoder, voc_step, voc_category = load_vocoder_checkpoint(Path(vocoder_checkpoint), dev)
+    segment_size = 8192
 
     manifest_path = Path(manifest_path)
     all_rows = load_manifest(manifest_path)
@@ -171,7 +175,7 @@ def benchmark_tts(
     real_periodicity: list[float] = []
     for i in range(eval_batches):
         real_wav, mels = _sample_batch(
-            val_rows, manifest_path.parent, voc_cfg.segment_size, 4, tts_cfg.seed, i, is_eval=True
+            val_rows, manifest_path.parent, segment_size, 4, tts_cfg.seed, i, is_eval=True
         )
         real_wav_d = real_wav.to(dev)
         fake_wav = vocoder(mels.to(dev))
@@ -223,7 +227,10 @@ def benchmark_tts(
     synth_flatness: list[float] = []
     synth_periodicity: list[float] = []
     for idx, (slug, sentence) in enumerate(SHOWCASE_SENTENCES):
-        ids = tokenizer.encode(tokenizer.text_to_symbols(sentence, prosody=True))
+        hv_syms = resolve_hv_symbols(
+            tokenizer.text_to_symbols(sentence, prosody=True), seen_symbols
+        )
+        ids = tokenizer.encode_shared(hv_syms)
         tokens = torch.tensor([ids], dtype=torch.long, device=dev)
         lengths = torch.tensor([len(ids)], dtype=torch.long, device=dev)
         gen = torch.Generator(device=dev).manual_seed(idx)
@@ -232,6 +239,7 @@ def benchmark_tts(
             lengths,
             speaker_ids=spk_tensor,
             n_steps=n_steps,
+            length_scale=length_scale,
             temperature=temperature,
             generator=gen,
         )
@@ -269,10 +277,11 @@ def benchmark_tts(
     report = {
         "device": torch.cuda.get_device_name(dev) if dev.type == "cuda" else str(dev),
         "tts_step": tts_state.get("step"),
-        "vocoder_step": voc_state.get("step"),
+        "vocoder_step": voc_step,
+        "vocoder_category": voc_category,
         "speaker": speaker
         or (min(speakers, key=speakers.get) if isinstance(speakers, dict) else None),
-        "sampling": {"n_steps": n_steps, "temperature": temperature},
+        "sampling": {"n_steps": n_steps, "length_scale": length_scale, "temperature": temperature},
         "vocoder_val": {
             "mel_l1": round(float(np.mean(voc_mel_l1s)), 4),
             "spectral_convergence": round(float(np.mean(voc_scs)), 4),

@@ -8,8 +8,53 @@ import torch
 from ..audio.mel import TTS_22K
 from ..hardware import pick_device
 from ..linguistics import tokenizer
-from .train_vocoder import VocoderTrainConfig, build_generator
-from .vocoder import griffin_lim
+from .vocoder import griffin_lim, load_vocoder_checkpoint
+
+# Phonetic fallbacks for High Valyrian symbols that did not appear in a donor checkpoint's
+# training manifest, so inference never feeds untrained random embedding rows to Matcha-TTS.
+_UNSEEN_HV_FALLBACKS: dict[str, tuple[str, ...]] = {
+    "e̯": ("e",),
+    "o̯": ("o",),
+    "r̥": ("r",),
+    "ʎ": ("l", "j"),
+    "ɲ": ("n", "j"),
+    "ɟ": ("d", "j"),
+    "d͡ʒ": ("d", "ʒ"),
+    "ɣ": ("g",),
+    "q": ("k",),
+    "a": ("ɒ",),
+    "e": ("ɛ",),
+}
+
+
+def resolve_hv_symbols(symbols: list[str], seen_symbols: set[str] | None) -> list[str]:
+    """Replace any High Valyrian symbol absent from `seen_symbols` with trained donor gestures."""
+    if seen_symbols is None:
+        # Legacy checkpoints without `seen_symbols`: still guard against untrained glides e̯/o̯.
+        out: list[str] = []
+        for s in symbols:
+            if s in ("e̯", "o̯"):
+                out.extend(_UNSEEN_HV_FALLBACKS[s])
+            else:
+                out.append(s)
+        return out
+
+    out = []
+    for sym in symbols:
+        if sym in seen_symbols:
+            out.append(sym)
+            continue
+        # Expand one fallback step; keep pieces that were seen (or drop to second-level fallback).
+        for piece in _UNSEEN_HV_FALLBACKS.get(sym, (sym,)):
+            if piece in seen_symbols:
+                out.append(piece)
+            elif piece in _UNSEEN_HV_FALLBACKS:
+                for sub in _UNSEEN_HV_FALLBACKS[piece]:
+                    if sub in seen_symbols:
+                        out.append(sub)
+            else:
+                out.append(piece)
+    return out
 
 
 def _resolve_speaker(speakers: list[str] | dict[str, int], speaker: str | None) -> int | None:
@@ -45,14 +90,14 @@ def synthesize_text(
     speaker: str | None = None,
     device: str = "auto",
     n_steps: int = 20,
-    length_scale: float = 1.0,
+    length_scale: float = 1.15,
     temperature: float = 0.667,
     seed: int = 0,
 ) -> tuple[np.ndarray, int]:
     """Synthesize `text` into `(waveform_1d_float32, sample_rate)`.
 
-    Uses a trained HiFi-GAN vocoder when `vocoder_checkpoint` is supplied, and falls back to
-    Griffin-Lim otherwise so acoustic checkpoints can be auditioned before vocoder training.
+    Uses a trained HiFi-GAN vocoder (Category A or MIT Universal V1 Category B) when
+    `vocoder_checkpoint` is supplied, and falls back to Griffin-Lim otherwise.
     """
     from .train import TTSTrainConfig, build_model
 
@@ -61,13 +106,16 @@ def synthesize_text(
     cfg = TTSTrainConfig.model_validate(state["config"])
     symbols = list(state["symbols"])
     speakers = state["speakers"]
+    seen_raw = state.get("seen_symbols")
+    seen_symbols = set(seen_raw) if seen_raw is not None else None
 
     model = build_model(cfg, vocab=len(symbols), n_speakers=max(1, len(speakers))).to(dev)
     model.load_state_dict(state["model"])
     model.eval()
 
     if language == "high_valyrian":
-        ids = tokenizer.encode(tokenizer.text_to_symbols(text, prosody=True))
+        hv_syms = resolve_hv_symbols(tokenizer.text_to_symbols(text, prosody=True), seen_symbols)
+        ids = tokenizer.encode_shared(hv_syms)
     else:
         from ..linguistics.donors import phonemize_donor
 
@@ -101,11 +149,7 @@ def synthesize_text(
         mels = mels[:, : int(mel_lengths[0])]
 
         if vocoder_checkpoint is not None:
-            voc_state = torch.load(Path(vocoder_checkpoint), map_location=dev, weights_only=True)
-            voc_cfg = VocoderTrainConfig.model_validate(voc_state["config"])
-            vocoder = build_generator(voc_cfg.model).to(dev)
-            vocoder.load_state_dict(voc_state["generator"])
-            vocoder.eval()
+            vocoder, _, _ = load_vocoder_checkpoint(Path(vocoder_checkpoint), dev)
             wav = vocoder(mels)
         else:
             wav = griffin_lim(mels, TTS_22K)

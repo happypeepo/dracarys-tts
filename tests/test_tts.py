@@ -256,6 +256,7 @@ def test_tts_train_and_resume_is_identical_on_cpu(tmp_path):
         "epoch",
         "config",
         "symbols",
+        "seen_symbols",
         "speakers",
         "model",
         "optimizer",

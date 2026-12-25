@@ -260,6 +260,9 @@ def train_tts(
             encode=_encode_shared,
         )
     speakers = {sid: i for i, sid in enumerate(sorted({u.speaker_id for u in train_loader.rows}))}
+    seen_symbols = sorted(
+        {sym for u in train_loader.rows if u.phonemes for sym in tokenizer.split_shared(u.phonemes)}
+    )
 
     torch.manual_seed(config.seed)
     model = build_model(config, vocab=len(SHARED_SYMBOLS), n_speakers=len(speakers)).to(dev)
@@ -409,6 +412,7 @@ def train_tts(
                         "epoch": epoch,
                         "config": config.model_dump(),
                         "symbols": list(SHARED_SYMBOLS),
+                        "seen_symbols": seen_symbols,
                         "speakers": speakers,
                         "model": model.state_dict(),
                         "optimizer": optimizer.state_dict(),

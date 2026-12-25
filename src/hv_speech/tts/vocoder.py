@@ -9,6 +9,8 @@ Mel spectrograms discard phase, so turning a `(batch, frames, 80)` log-mel spect
 """
 
 import math
+import re
+from pathlib import Path
 
 import torch
 import torch.nn.functional as F
@@ -360,3 +362,54 @@ def feature_matching_loss(real_fmaps: list[list[Tensor]], fake_fmaps: list[list[
 def mel_l1_loss(real_wav: Tensor, fake_wav: Tensor, config: MelConfig = TTS_22K) -> Tensor:
     """L1 distance between ground-truth and generated log-mel spectrograms."""
     return F.l1_loss(log_mel(fake_wav, config), log_mel(real_wav, config))
+
+
+def _translate_hifigan_v1_state(raw_sd: dict[str, Tensor], n_kernels: int = 3) -> dict[str, Tensor]:
+    """Translate official jik876/hifi-gan `g_02500000` weights into `HiFiGANGenerator` keys."""
+    out: dict[str, Tensor] = {}
+    res_pat = re.compile(r"^resblocks\.(\d+)\.(.*)$")
+    for key, val in raw_sd.items():
+        m = res_pat.match(key)
+        if m:
+            idx = int(m.group(1))
+            key = f"resblocks.{idx // n_kernels}.{idx % n_kernels}.{m.group(2)}"
+        if key.endswith(".weight_g"):
+            key = key[: -len(".weight_g")] + ".parametrizations.weight.original0"
+        elif key.endswith(".weight_v"):
+            key = key[: -len(".weight_v")] + ".parametrizations.weight.original1"
+        out[key] = val
+    return out
+
+
+def load_vocoder_checkpoint(
+    checkpoint: Path, device: torch.device
+) -> tuple[HiFiGANGenerator, int | None, str]:
+    """Load either a Category A `hv train vocoder` checkpoint or official MIT HiFi-GAN V1 Universal.
+
+    Returns `(generator.eval(), step_or_None, category)` where `category` is `"A"` or `"B"`.
+    """
+    from .train_vocoder import VocoderTrainConfig, build_generator
+
+    state = torch.load(Path(checkpoint), map_location=device, weights_only=True)
+    if not isinstance(state, dict) or "generator" not in state:
+        raise ValueError(f"unrecognized vocoder checkpoint format at {checkpoint}")
+
+    if "config" in state:
+        voc_cfg = VocoderTrainConfig.model_validate(state["config"])
+        gen = build_generator(voc_cfg.model).to(device)
+        gen.load_state_dict(state["generator"])
+        gen.eval()
+        return gen, state.get("step"), "A"
+
+    # Official jik876/hifi-gan UNIVERSAL_V1 (`g_02500000`, MIT license, 22.05 kHz TTS_22K).
+    gen = HiFiGANGenerator(
+        n_mels=TTS_22K.n_mels,
+        channels=512,
+        upsample_rates=(8, 8, 2, 2),
+        upsample_kernels=(16, 16, 4, 4),
+        resblock_kernels=(3, 7, 11),
+        resblock_dilations=(1, 3, 5),
+    ).to(device)
+    gen.load_state_dict(_translate_hifigan_v1_state(state["generator"]), strict=True)
+    gen.eval()
+    return gen, None, "B"

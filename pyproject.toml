@@ -13,6 +13,7 @@ dependencies = [
 [project.optional-dependencies]
 train = ["torch>=2.16"]
 tts-data = ["pyarrow>=18"]
+piper = ["onnxruntime>=1.19"]
 
 [project.scripts]
 hv = "hv_speech.cli:main"

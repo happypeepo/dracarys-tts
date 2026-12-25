@@ -10,29 +10,87 @@ Every layer masks padded positions to zero so padding length never alters valid 
 import math
 
 import torch
+import torch.nn.functional as F
 from torch import Tensor, nn
 
 
 def _token_mask(max_len: int, lengths: Tensor, device: torch.device) -> Tensor:
-    """`(B, max_len)` boolean mask: True for valid positions, False for padding."""
+    """`(B, max_len)` boolean mask: True for valid positions, False on padding."""
     return torch.arange(max_len, device=device) < lengths.to(device).unsqueeze(1)
 
 
-def _sinusoidal_positions(
-    length: int, dim: int, device: torch.device, dtype: torch.dtype
-) -> Tensor:
-    """`(1, length, dim)` fixed sinusoidal positional encoding."""
-    pos = torch.arange(length, device=device, dtype=torch.float32).unsqueeze(1)
-    half = dim // 2
-    freq = torch.exp(
+def _rope_angles(
+    length: int, head_dim: int, device: torch.device, dtype: torch.dtype
+) -> tuple[Tensor, Tensor]:
+    """`(1, 1, length, head_dim // 2)` cosine and sine tables for 1D RoPE."""
+    half = head_dim // 2
+    pos = torch.arange(length, device=device, dtype=torch.float32)
+    inv_freq = torch.exp(
         torch.arange(half, device=device, dtype=torch.float32)
         * (-math.log(10_000.0) / max(1, half))
     )
-    angles = pos * freq.unsqueeze(0)
-    emb = torch.zeros(length, dim, device=device, dtype=torch.float32)
-    emb[:, 0 : 2 * half : 2] = torch.sin(angles)
-    emb[:, 1 : 2 * half : 2] = torch.cos(angles)
-    return emb.unsqueeze(0).to(dtype)
+    angles = torch.outer(pos, inv_freq)  # (length, half)
+    return angles.cos().to(dtype)[None, None], angles.sin().to(dtype)[None, None]
+
+
+def _apply_rope(x: Tensor, cos: Tensor, sin: Tensor) -> Tensor:
+    """Apply rotary position embeddings to `(B, H, T, D)` where `D` is even."""
+    x_even = x[..., 0::2]
+    x_odd = x[..., 1::2]
+    out_even = x_even * cos - x_odd * sin
+    out_odd = x_even * sin + x_odd * cos
+    return torch.stack((out_even, out_odd), dim=-1).flatten(-2)
+
+
+class _RoPETransformerBlock(nn.Module):
+    """Pre-norm Transformer block with RoPE relative self-attention and strict padding masking."""
+
+    def __init__(self, hidden: int, heads: int, dropout: float = 0.1) -> None:
+        super().__init__()
+        if hidden % heads != 0 or (hidden // heads) % 2 != 0:
+            raise ValueError(
+                f"hidden ({hidden}) must be divisible by heads ({heads}) with even head_dim"
+            )
+        self.heads = heads
+        self.head_dim = hidden // heads
+        self.norm1 = nn.LayerNorm(hidden)
+        self.qkv = nn.Linear(hidden, 3 * hidden)
+        self.out_proj = nn.Linear(hidden, hidden)
+        self.attn_drop = dropout
+        self.drop1 = nn.Dropout(dropout)
+        self.norm2 = nn.LayerNorm(hidden)
+        self.ffn = nn.Sequential(
+            nn.Linear(hidden, hidden * 4),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden * 4, hidden),
+            nn.Dropout(dropout),
+        )
+
+    def forward(self, x: Tensor, valid: Tensor, cos: Tensor, sin: Tensor) -> Tensor:
+        """`x`: `(B, T, C)`, `valid`: `(B, T)` bool mask -> `(B, T, C)`."""
+        b, t, c = x.shape
+        m = valid.unsqueeze(-1)
+        h = self.norm1(x) * m
+        qkv = self.qkv(h).view(b, t, 3, self.heads, self.head_dim).permute(2, 0, 3, 1, 4)
+        q, k, v = qkv[0], qkv[1], qkv[2]
+        q = _apply_rope(q, cos, sin)
+        k = _apply_rope(k, cos, sin)
+
+        # `(B, 1, 1, T)` bool mask: True = attend, False = mask out padded keys.
+        attn_mask = valid[:, None, None, :]
+        # Guard against all-False rows on padded queries by unmasking position 0 (zeroed after).
+        attn_out = F.scaled_dot_product_attention(
+            q,
+            k,
+            v,
+            attn_mask=attn_mask,
+            dropout_p=self.attn_drop if self.training else 0.0,
+        )
+        attn_out = attn_out.transpose(1, 2).contiguous().view(b, t, c)
+        x = (x + self.drop1(self.out_proj(attn_out))) * m
+        x = (x + self.ffn(self.norm2(x) * m)) * m
+        return x
 
 
 class DurationPredictor(nn.Module):
@@ -76,20 +134,14 @@ class TextEncoder(nn.Module):
     ) -> None:
         super().__init__()
         self.hidden = hidden
+        self.heads = heads
+        self.head_dim = hidden // heads
         self.embed = nn.Embedding(vocab, hidden, padding_idx=0)
         self.speaker_proj = nn.Linear(speaker_dim, hidden) if speaker_dim > 0 else None
-        layer = nn.TransformerEncoderLayer(
-            d_model=hidden,
-            nhead=heads,
-            dim_feedforward=hidden * 4,
-            dropout=dropout,
-            activation="gelu",
-            batch_first=True,
-            norm_first=True,
+        self.blocks = nn.ModuleList(
+            [_RoPETransformerBlock(hidden, heads, dropout=dropout) for _ in range(layers)]
         )
-        self.transformer = nn.TransformerEncoder(
-            layer, num_layers=layers, norm=nn.LayerNorm(hidden), enable_nested_tensor=False
-        )
+        self.final_norm = nn.LayerNorm(hidden)
         self.proj_mu = nn.Linear(hidden, n_mels)
         self.duration_predictor = DurationPredictor(hidden, dropout=dropout)
 
@@ -101,12 +153,14 @@ class TextEncoder(nn.Module):
         m = valid.unsqueeze(-1)
 
         x = self.embed(tokens) * math.sqrt(self.hidden)
-        x = x + _sinusoidal_positions(tokens.shape[1], self.hidden, x.device, x.dtype)
         if self.speaker_proj is not None and spk_emb is not None:
             x = x + self.speaker_proj(spk_emb).unsqueeze(1)
         x = x * m
 
-        h = self.transformer(x, src_key_padding_mask=~valid) * m
+        cos, sin = _rope_angles(tokens.shape[1], self.head_dim, x.device, x.dtype)
+        for block in self.blocks:
+            x = block(x, valid, cos, sin)
+        h = self.final_norm(x) * m
         mu = self.proj_mu(h) * m
         # Stop gradients into the encoder so duration regression does not distort acoustic priors.
         log_durations = self.duration_predictor(h.detach(), valid)

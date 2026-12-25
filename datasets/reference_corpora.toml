@@ -92,6 +92,17 @@ use = "Donor TTS: 1 speaker, ~10 h Italian (lj, ñ, geminates); manual/browser d
 source = "italian-female-mdc"
 language = "italian"
 
+[cml-italian]
+url = "https://huggingface.co/datasets/freds0/cml_tts_dataset_italian"
+page = "https://huggingface.co/datasets/freds0/cml_tts_dataset_italian"
+license = "CC-BY-4.0"
+bytes = 11146010413
+use = "Donor TTS: CML-TTS Italian (LibriVox, clean a/e/i/o/u, nj, lj, geminates); use --max-shards"
+hf_repo = "freds0/cml_tts_dataset_italian"
+hf_subdir = "data"
+source = "cml-italian"
+language = "italian"
+
 [talromur-1]
 url = "https://repository.clarin.is/repository/xmlui/handle/20.500.12537/330"
 page = "https://repository.clarin.is/repository/xmlui/handle/20.500.12537/330"

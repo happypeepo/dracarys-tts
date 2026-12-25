@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-25T02:25:00+05:30",
+  "updated_at": "2026-12-25T11:05:30+05:30",
   "project": "dracarys-tts (high-valyrian-speech)",
   "remote": "https://github.com/happypeepo/dracarys-tts.git",
-  "overall_percent": 70,
-  "current_phase": "100% of Stages 1–4 code complete & Colab-ready (waiting on commit/push & Colab Pro launch)",
-  "colab_note": "Live dashboard running on http://127.0.0.1:8787. Both Matcha-TTS and HiFi-GAN now write a rolling latest_sample.wav at every checkpoint so you can listen live as Colab trains. Next: approve commit/push (or bundle) + launch notebooks/colab/train_tts.ipynb on Colab Pro GPU.",
+  "overall_percent": 86,
+  "current_phase": "Colab idle (0 active VMs, 182.06 CU left) — v2 multi-donor hit step 4,369 (flow 0.341) before idle-reap & Mac sleep",
+  "colab_note": "No active Colab VMs (0.00 CU/hr burn, 182.06 CU remaining). v2 multi-donor Matcha-TTS (256 ch + bottleneck Transformer on 20.52 h Hungarian+Arabic) reached step 4,369 (val 2.070, flow 0.341) before Colab idle-reaped the VM and Mac sleep aborted re-allocation. Ready to resume training or wrap up.",
   "stages": [
     {
       "id": "wave0",
@@ -57,26 +57,26 @@
     {
       "id": "colab-s12",
       "name": "Colab Stage 1–2 — CSS10 Hungarian Fetch + 10-Clip Overfit Gate",
-      "where": "Colab Pro GPU",
-      "status": "pending",
-      "percent": 0,
-      "detail": "Download ~2.47 GB to /content/data/ (needs your approval), prepare 22.05 kHz WAVs, pass 10-clip overfit test."
+      "where": "Colab Pro L4 GPU",
+      "status": "done",
+      "percent": 100,
+      "detail": "DONE: 4,513 valid Hungarian clips (10.00 h, 0 errors); 10-clip overfit converged cleanly in 96 s on L4 (loss 1.551, flow 0.449, dur 0.032)."
     },
     {
       "id": "colab-s3",
       "name": "Colab Stage 3 — First Real Voice (Hungarian Matcha-TTS + HiFi-GAN)",
-      "where": "Colab Pro GPU",
-      "status": "pending",
-      "percent": 0,
-      "detail": "Train Matcha-TTS and HiFi-GAN from random weights; checkpoints + sample WAVs stream to Google Drive."
+      "where": "Colab Pro L4 GPU",
+      "status": "done",
+      "percent": 100,
+      "detail": "DONE on L4: Matcha-TTS 10k steps (val_loss 2.044) + HiFi-GAN 3k steps (eval_mel_l1 0.682) + first neural HV clip hv_hifigan_3k.wav synced."
     },
     {
       "id": "colab-s4",
       "name": "Colab Stage 4 — Multi-Donor Zero-Data High Valyrian Voice",
-      "where": "Colab Pro GPU",
-      "status": "pending",
-      "percent": 0,
-      "detail": "Add Italian, Arabic (q, gh), Icelandic (rh, gh), and Latin in SHARED_SYMBOLS -> synthesize full High Valyrian."
+      "where": "Colab Pro L4 GPU",
+      "status": "running",
+      "percent": 50,
+      "detail": "Matcha-TTS live at step 4,369/30,000 (~291 steps/min, val 2.070, flow 0.341 at step 4k). Next: HiFi-GAN 256-ch vocoder + hv eval tts benchmarks."
     }
   ]
 }

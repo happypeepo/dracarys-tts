@@ -1,7 +1,7 @@
 # Multi-donor Matcha-TTS across donor languages with speaker embeddings (22.05 kHz).
 seed = 0
 eval_every = 2000
-manifest = "/content/data/processed/multidonor/manifest.jsonl"
+manifest = "/content/data/processed/multidonor.jsonl"
 val_split = "validation"
 
 [model]

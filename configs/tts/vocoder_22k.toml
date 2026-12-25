@@ -2,7 +2,7 @@
 # Converts Matcha-TTS log-mel spectrograms into waveforms.
 seed = 0
 eval_every = 2000
-manifest = "/content/data/processed/multidonor/manifest.jsonl"
+manifest = "/content/data/processed/multidonor.jsonl"
 segment_size = 8192
 mel_loss_weight = 45.0
 fm_loss_weight = 2.0

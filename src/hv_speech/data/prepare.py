@@ -9,6 +9,8 @@ import tempfile
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -308,12 +310,14 @@ def prepare_manifest(
     max_duration: float = 15.0,
     val_fraction: float = 0.05,
     seed: int = 0,
+    workers: int | None = None,
 ) -> tuple[Path, dict]:
     """Convert audio, filter by quality/phonemizer, assign sentence-disjoint splits, save."""
     out_dir = Path(out_dir)
     wav_dir = out_dir / "wav"
     wav_dir.mkdir(parents=True, exist_ok=True)
     thresholds = AudioThresholds(min_duration=min_duration, max_duration=max_duration)
+    n_workers = workers if workers is not None else min(8, os.cpu_count() or 1)
 
     total = 0
     skipped: Counter[str] = Counter()
@@ -321,94 +325,116 @@ def prepare_manifest(
     seen_checksums: set[str] = set()
     candidates: list[dict] = []
 
-    for idx, rec in enumerate(records):
-        total += 1
-        raw_uid = str(rec.get("utterance_id") or f"{source}_{idx:06d}")
-        uid = raw_uid.replace("/", "_").replace("\\", "_").replace("..", "_")
-        if uid in seen_ids:
-            skipped["duplicate_id"] += 1
-            continue
-
-        raw_text = str(rec.get("text") or "").strip()
-        if not raw_text:
-            skipped["empty_text"] += 1
-            continue
-
-        try:
-            normalized_text = _normalize_text(raw_text, language)
-        except ValueError:
-            skipped["normalize_error"] += 1
-            continue
-        if not normalized_text:
-            skipped["empty_text"] += 1
-            continue
-
-        audio_src = rec.get("audio_path")
-        if audio_src is not None:
-            audio_src = Path(audio_src)
-            src_suffix = audio_src.suffix or ".wav"
-        else:
-            audio_src = rec.get("audio_bytes")
-            src_suffix = str(rec.get("audio_suffix") or ".wav")
-        if audio_src is None:
-            skipped["missing_audio"] += 1
-            continue
-
+    def _convert_and_inspect(
+        job: tuple[str, Path | bytes, str],
+    ) -> tuple[Path, dict | None]:
+        uid, audio_src, src_suffix = job
         wav_path = wav_dir / f"{uid}.wav"
         try:
             convert_to_wav(audio_src, wav_path, sample_rate=sample_rate, src_suffix=src_suffix)
-            info = inspect_audio(wav_path, thresholds)
+            return wav_path, inspect_audio(wav_path, thresholds)
         except (subprocess.CalledProcessError, sf.LibsndfileError, OSError, RuntimeError):
             wav_path.unlink(missing_ok=True)
-            skipped["audio_error"] += 1
-            continue
+            return wav_path, None
 
-        reject = next((f for f in _REJECT_FLAGS if f in info["flags"]), None)
-        if reject is None and not (min_duration <= info["duration"] <= max_duration):
-            reject = "too_short" if info["duration"] < min_duration else "too_long"
-        if reject is not None:
-            wav_path.unlink(missing_ok=True)
-            skipped[reject] += 1
-            continue
+    rec_iter = iter(records)
+    chunk_size = max(1, n_workers * 4)
+    with ThreadPoolExecutor(max_workers=max(1, n_workers)) as pool:
+        while chunk := list(islice(rec_iter, chunk_size)):
+            prepared_jobs: list[tuple[str, str, str, str, tuple[str, Path | bytes, str]]] = []
+            for rec in chunk:
+                idx = total
+                total += 1
+                raw_uid = str(rec.get("utterance_id") or f"{source}_{idx:06d}")
+                uid = raw_uid.replace("/", "_").replace("\\", "_").replace("..", "_")
+                if uid in seen_ids:
+                    skipped["duplicate_id"] += 1
+                    continue
 
-        if info["checksum"] in seen_checksums:
-            wav_path.unlink(missing_ok=True)
-            skipped["duplicate_audio"] += 1
-            continue
+                raw_text = str(rec.get("text") or "").strip()
+                if not raw_text:
+                    skipped["empty_text"] += 1
+                    continue
 
-        try:
-            phonemes = phonemize_fn(normalized_text)
-        except ValueError:
-            wav_path.unlink(missing_ok=True)
-            skipped["phonemize_error"] += 1
-            continue
-        if not phonemes or not phonemes.strip():
-            wav_path.unlink(missing_ok=True)
-            skipped["empty_phonemes"] += 1
-            continue
+                try:
+                    normalized_text = _normalize_text(raw_text, language)
+                except ValueError:
+                    skipped["normalize_error"] += 1
+                    continue
+                if not normalized_text:
+                    skipped["empty_text"] += 1
+                    continue
 
-        # Reject severely misaligned audiobook clips where text outnumbers acoustic frames
-        # (MAS requires at least one mel frame per phoneme token).
-        n_frames = int(round(info["duration"] * sample_rate)) // TTS_22K.hop_length
-        if len(tokenizer.split_shared(phonemes)) > n_frames:
-            wav_path.unlink(missing_ok=True)
-            skipped["unalignable"] += 1
-            continue
+                audio_src = rec.get("audio_path")
+                if audio_src is not None:
+                    audio_src = Path(audio_src)
+                    src_suffix = audio_src.suffix or ".wav"
+                else:
+                    audio_src = rec.get("audio_bytes")
+                    src_suffix = str(rec.get("audio_suffix") or ".wav")
+                if audio_src is None:
+                    skipped["missing_audio"] += 1
+                    continue
 
-        seen_ids.add(uid)
-        seen_checksums.add(info["checksum"])
-        candidates.append(
-            {
-                "utterance_id": uid,
-                "audio_path": f"wav/{uid}.wav",
-                "raw_text": raw_text,
-                "normalized_text": normalized_text,
-                "leak_key": _leak_key(normalized_text),
-                "phonemes": phonemes,
-                "speaker_id": str(rec.get("speaker_id") or "spk0"),
-                "info": info,
-            }
-        )
+                seen_ids.add(uid)
+                speaker_id = str(rec.get("speaker_id") or "spk0")
+                prepared_jobs.append(
+                    (uid, raw_text, normalized_text, speaker_id, (uid, audio_src, src_suffix))
+                )
+
+            results = list(pool.map(_convert_and_inspect, [j[4] for j in prepared_jobs]))
+            for (uid, raw_text, normalized_text, speaker_id, _), (wav_path, info) in zip(
+                prepared_jobs, results, strict=True
+            ):
+                if info is None:
+                    skipped["audio_error"] += 1
+                    continue
+
+                reject = next((f for f in _REJECT_FLAGS if f in info["flags"]), None)
+                if reject is None and not (min_duration <= info["duration"] <= max_duration):
+                    reject = "too_short" if info["duration"] < min_duration else "too_long"
+                if reject is not None:
+                    wav_path.unlink(missing_ok=True)
+                    skipped[reject] += 1
+                    continue
+
+                if info["checksum"] in seen_checksums:
+                    wav_path.unlink(missing_ok=True)
+                    skipped["duplicate_audio"] += 1
+                    continue
+
+                try:
+                    phonemes = phonemize_fn(normalized_text)
+                except ValueError:
+                    wav_path.unlink(missing_ok=True)
+                    skipped["phonemize_error"] += 1
+                    continue
+                if not phonemes or not phonemes.strip():
+                    wav_path.unlink(missing_ok=True)
+                    skipped["empty_phonemes"] += 1
+                    continue
+
+                # Reject severely misaligned audiobook clips where text outnumbers acoustic frames
+                # (MAS requires at least one mel frame per phoneme token).
+                n_frames = int(round(info["duration"] * sample_rate)) // TTS_22K.hop_length
+                if len(tokenizer.split_shared(phonemes)) > n_frames:
+                    wav_path.unlink(missing_ok=True)
+                    skipped["unalignable"] += 1
+                    continue
+
+                seen_checksums.add(info["checksum"])
+                candidates.append(
+                    {
+                        "utterance_id": uid,
+                        "audio_path": f"wav/{uid}.wav",
+                        "raw_text": raw_text,
+                        "normalized_text": normalized_text,
+                        "leak_key": _leak_key(normalized_text),
+                        "phonemes": phonemes,
+                        "speaker_id": speaker_id,
+                        "info": info,
+                    }
+                )
 
     unique_keys = {c["leak_key"] for c in candidates}
     rows: list[Utterance] = []

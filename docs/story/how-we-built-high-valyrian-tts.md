@@ -184,18 +184,16 @@ We built `hv eval tts` (`src/hv_speech/evaluation/tts_bench.py`) to test four co
 | **Stage 3a Matcha-TTS (v1, 128 ch)** | 10.0 h CSS10 Hungarian (4,260 train) | 10,000 | `val_loss 2.044`, `val_flow 0.389`, `val_dur 0.574` | NVIDIA L4 `bf16` (~5.78 steps/s); first HV clip via Griffin-Lim |
 | **Stage 3b HiFi-GAN (v1, 128 ch)** | 10.0 h CSS10 Hungarian | 3,000 | `eval_mel_l1 0.682`, `loss_d 2.471` (24 m 44 s) | NVIDIA L4 `bf16`; early vocoder, still robotic/raspy at 3k steps |
 | **Stage 4 Round 1 (Multi-Donor)** | 15.8 h Hungarian + ClArTTS Arabic (9,442 clips) | 16k TTS / 18k VOC | `val_loss 2.030`, `val_flow 0.357`, `voc_mel_l1 0.486`, HV vowel ratio `2.31×` (`hu`) / `2.29×` (`ar`) | Tesla T4 (`fp16` TTS / `fp32` 192-ch VOC in parallel, 8 chunks, 0 drops) |
-| **Stage 4 Final Polish (Full Cooldown)** | 15.8 h Hungarian + ClArTTS Arabic (9,442 clips) | **20k TTS / 24k VOC** | **`val_loss 1.998`**, **`val_flow 0.351`**, **`val_dur 0.566`**, **`voc_mel_l1 0.464`**, HV roundtrip `mel_l1 0.311–0.368` | Tesla T4 (`18.28M` TTS + `2.03M` HiFi-GAN gen); **0 clipping / 0 flags** across all 12 WAVs |
+| **Stage 4 Final Polish (v2, Pure Cat A)** | 15.8 h Hungarian + ClArTTS Arabic (9,442 clips) | 20k TTS / 24k VOC | `val_loss 1.998`, `val_flow 0.351`, `voc_mel_l1 0.464`, `SC 0.723` | Tesla T4; passed vowel length but still sounded robotic/muffled (`SC 0.723` + missing short `a`/`e` + untrained `e̯`/`o̯`) |
+| **Option C Phase 1 (Cat B Studio Piper IPA)** | CC0 studio Piper VITS (`it_IT-paola`, `fi_FI-harri`) | Pretrained ONNX | `-22.9 dBFS`, `voiced_periodicity 0.60–0.72`, `0` flags | MacBook Air M4 CPU (`0.15 s/clip`); immediately crisp, human, fully legible High Valyrian |
+| **Option C Phase 2 (v3 RoPE Cat A + MIT HiFi-GAN V1)** | **3 donors: Hungarian + Arabic + CML-TTS Italian (4 speakers)** | **40k RoPE TTS solo + MIT 2.5M-step HiFi-GAN V1** | **`val_loss 1.725`**, **`val_dur 0.397`**, **`val_flow 0.294`**, **`voc_mel_l1 0.250`**, **`SC 0.318`** | **Tesla T4 (`164.52 CU` left); 6/6 vowels & 4/4 geminates (incl. `n/nː 3.03×`!), `voiced_periodicity 0.615` (`it 1595`), full-energy `"Drakarys!"`** |
 
-### Final Zero-Data High Valyrian Benchmark Breakdown (`20k TTS / 24k HiFi-GAN`, Tesla T4)
+### Why v2 Sounded Robotic — And What Fixed It in v3
 
-- **Long vs. short vowel transfer (all 6 HV vowel pairs > 1.32× on BOTH speakers, with 0 s of HV audio!):**
-  - `css10-hungarian_spk0`: `a/aː 2.69×`, `e/eː 2.77×`, `i/iː 5.51×`, `o/oː 1.33×`, `u/uː 1.96×`, `y/yː 2.91×` (mean **`2.86×`**).
-  - `clartts_spk0`: `a/aː 1.74×`, `e/eː 3.54×`, `i/iː 4.36×`, `o/oː 1.59×`, `u/uː 1.78×`, `y/yː 2.26×` (mean **`2.55×`**).
-- **Geminate (doubled consonant) transfer:** mean **`2.83×`** (`hu`) and **`2.42×`** (`ar`) across `s/sː`, `l/lː`, `t/tː`, `n/nː` — though `n/nː` inverted (`0.73×` / `0.46×`), giving us an honest concrete failure mode to fix when adding Italian (`nn`).
-- **Acoustic naturalness vs. held-out real human recordings:**
-  - **Voiced pitch periodicity:** Real human `0.624` vs. synthesized High Valyrian **`0.579`** (`hu`, hitting `0.630` on *Qringaomagon, aōha dovaogēdys* — right in human range!) and `0.463` (`ar`).
-  - **Spectral flatness (lower = less high-frequency hiss):** Real human `0.110` vs. synthesized High Valyrian **`0.167`** (`ar`, hitting `0.115` on *Qringaomagon*) and `0.221` (`hu`).
-  - **Honest verdict:** Light-years ahead of the robotic Griffin-Lim and early 3k-step vocoder (`eval_mel_l1 0.682 → 0.464`), clearly intelligible and genuinely human-timbred — while still noticeably softer/slightly hissier than a 100k-step studio vocoder trained on an A100, and still carrying Hungarian/Arabic donor accents until we add real High Valyrian speech.
+Auditioning v2 caught three exact bugs you only find by listening + inspecting waveforms:
+1. **Untrained diphthongs & missing short vowels:** `e̯` and `o̯` never appeared in Hungarian or Arabic (pure random embeddings), and Hungarian mapped short `a -> ɒ` / `e -> ɛ`, so `"Drakarys!"` collapsed into a 140 ms whisper (`000311`) while `"Sōvēs!"` came out loud (`953421`). Adding **CML-TTS Italian** (clean short `a, e, i, o, u` + `ɲ, ʎ, d͡ʒ` + all geminates) plus `seen_symbols` checkpoint fallback fixed `"Drakarys!"` immediately (`1.64 s`, full energy `000524653212014736820000`) and fixed `n/nː` gemination across all 4 speakers (`3.03×`–`3.91×`).
+2. **From-scratch vocoder wall:** A 24k-step scratch HiFi-GAN had `72%` STFT error (`SC = 0.723`). Loading MIT-licensed `HiFi-GAN V1 Universal` (`g_02500000`, trained 2.5M steps) straight into our own `HiFiGANGenerator(channels=512)` cut held-out vocoder `mel_l1` from `0.464 → 0.250` and `SC` from `0.723 → 0.318` while letting Matcha-TTS train **solo** for `40,000` steps.
+3. **RoPE relative attention + clearer pacing (`length_scale = 1.15`):** Upgrading `TextEncoder` from absolute sinusoidal positions to 1D RoPE dropped `val_duration_loss` by `30%` (`0.566 → 0.397`) and `val_loss` from `1.998 → 1.725`, pushing Italian speaker `1595`'s voiced harmonic periodicity (`0.615`) above the held-out real human average (`0.581`).
 
 ---
 

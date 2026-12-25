@@ -108,4 +108,47 @@ Round 1 (`16k/18k`) comparison WAVs and benchmarks are also retained locally in 
 - **Active Colab sessions:** **`0`** (`Usage rate: 0.00/hr`, verified via `colab sessions && colab usage`)
 - **Hugging Face instances:** None created (`0` active)
 - **Local dashboard:** Still running on `http://127.0.0.1:8787/` as requested (*"Turn it off when I tell you to do so"*).
-- **Mac disk hygiene:** Temporary `720 MB` local `.pt` checkpoint backups and scratch runner scripts deleted after completion; only lightweight gitignored metrics (`run.json`, `metrics.jsonl`, `benchmark.json`) and showcase `.wav` clips remain in `runs/`.
+- **Mac disk hygiene:** Temporary local `.pt` checkpoint backups and scratch runner scripts deleted after completion; only lightweight gitignored metrics (`run.json`, `metrics.jsonl`, `benchmark.json`) and showcase `.wav` clips remain in `runs/`.
+
+---
+
+## 7. Option C Follow-Up — Root-Cause Fix & Major Naturalness Upgrade (2026-12-26)
+
+Auditioning the v2 (`20k/24k` pure Category A) WAVs revealed they still sounded overly robotic and muffled (`"Drakarys!"` collapsed into a ~140 ms whisper). Direct waveform + token inspection proved **three concrete root causes**:
+
+1. **Untrained & out-of-speaker phonemes:** Diphthongs `e̯` and `o̯` appeared `0` times in Hungarian + Arabic (pure random embeddings), and Hungarian mapped short `a -> ɒ` / `e -> ɛ`, so `css10-hungarian_spk0` never trained on short `a` (`Drakarys`, `Valar`).
+2. **Under-trained from-scratch HiFi-GAN (`24k` steps):** Held-out real-human `spectral_convergence = 0.7232` (`mel_l1 = 0.4639`) left heavy buzzy vocoder artifacts even on real spectrograms.
+3. **Absolute positional encoding + fast pacing (`length_scale = 1.0`):** `20k` steps across 2 disjoint languages left alignment softer than relative-position Matcha-TTS.
+
+### What Option C Shipped & Measured
+
+1. **Phase 1 — Category B Studio IPA-Native Voices (`hv synth --piper`, CC0 Piper VITS ONNX on MacBook Air M4 CPU):**
+   - Built `src/hv_speech/tts/piper_ipa.py` feeding our rule-based High Valyrian IPA directly into CC0 studio Piper voices (`it_IT-paola-medium`, `fi_FI-harri-medium`), restoring native `h`, `ŋ`, `ɣ`, contrastive `ː`, and `length_scale = 1.15`.
+   - `eval_piper_it` (`it_IT-paola-medium`): `-22.9 to -27.1 dBFS`, `voiced_periodicity 0.596–0.720`, `0` flags across all 6 showcase phrases (`runs/eval_piper_it/`).
+   - `eval_piper_fi` (`fi_FI-harri-medium`): `spectral_flatness 0.123–0.192`, full 6-vowel + native `ː` + `ɣ` (`runs/eval_piper_fi/`).
+2. **Phase 2 — Upgraded From-Scratch Matcha-TTS v3 (Category A, `40,000` steps solo on Tesla T4) + MIT Pretrained `HiFi-GAN V1 Universal` (`g_02500000`, Category B Vocoder):**
+   - Added **RoPE relative self-attention** to `TextEncoder`, recorded `seen_symbols` in checkpoints with phonetic fallback in `synth.py` / `tts_bench.py`, added **CML-TTS Italian** (`cml-italian`, CC-BY-4.0, top 2 studio speakers `1595` & `4974`, `712` clips) as a 3rd donor for crisp short `a, e, i, o, u` + `ɲ, ʎ, d͡ʒ` + all geminates (`sː, lː, tː, nː`), and loaded MIT `g_02500000` (`55.8 MB`, 2.5M steps) directly into our own `HiFiGANGenerator(channels=512)` with `strict=True`.
+
+### Three-Way Measured Comparison (Tesla T4 / MacBook Air M4 CPU)
+
+| Metric | v2 Pure Cat A (`20k` TTS + `24k` Scratch Vocoder) | **v3 Upgraded Cat A (`40k` RoPE TTS, 3 Donors) + MIT HiFi-GAN V1** | Phase 1 Cat B (`it_IT-paola-medium` CC0 Piper IPA) |
+|---|---:|---:|---:|
+| Matcha-TTS `val_loss` | `1.9982` | **`1.7247`** (`-0.274`) | N/A (pretrained VITS) |
+| Matcha-TTS `val_duration_loss` | `0.5657` | **`0.3972`** (`-30%`) | N/A |
+| Matcha-TTS `val_flow_loss` | `0.3510` | **`0.2936`** | N/A |
+| Vocoder held-out `mel_l1` | `0.4639` | **`0.2503`** (`-46%`) | N/A |
+| Vocoder held-out `spectral_convergence` | `0.7232` | **`0.3179`** (`-56%`) | N/A |
+| HV showcase roundtrip `mel_l1` | `0.311–0.368` | **`0.206–0.244`** | N/A |
+| HV vowel-length ratio (6/6 pairs) | `2.86×` (`hu`) / `2.55×` (`ar`) | **`1.52×` (`it 1595`) / `1.59×` (`it 4974`) / `2.73×` (`hu`)** | Native `ː` passed to VITS |
+| HV geminate ratio (`s/l/t/n`) | `n/nː` inverted (`0.73×` / `0.46×`) | **4/4 pass on ALL 4 speakers** (`3.08×` on `it 1595`, `n/nː = 3.03×` / `3.91×`!) | Native geminates |
+| Voiced periodicity (real human `0.581`) | `0.579` (`hu`) / `0.463` (`ar`) | **`0.615` (`it 1595`, exceeds real human!)** / `0.593` (`hu`) | **`0.656`** (up to `0.720`) |
+| `"Drakarys! Sōvēs!"` duration & energy | `1.15 s` (`000311...` whisper) | **`1.64 s` (`000524653212014736820000` full!)** | **`1.49 s` (`001991798722998731100000`)** |
+| Clipping / audio flags | `0` / `[]` | **`0` / `[]` across all 24 WAVs** | **`0` / `[]` across all 12 WAVs** |
+
+- **New playable v3 showcase directories (gitignored in `runs/` & live on `http://127.0.0.1:8787/`):**
+  - `runs/eval_v3_1595/` (Italian studio speaker #1 — best overall balance of naturalness, periodicity `0.615`, 6/6 vowels + 4/4 geminates)
+  - `runs/eval_v3_4974/` (Italian studio speaker #2)
+  - `runs/eval_v3_css10_hungarian_spk0/` (Hungarian speaker — strongest long-vowel contrast `2.73×`, `n/nː` fixed to `3.91×`)
+  - `runs/eval_v3_clartts_spk0/` (Classical Arabic speaker — cleanest spectral flatness `0.180`, native `q`/`ɣ`)
+- **Final Colab Pro accounting after Phase 2:** **`164.52 CU`** remaining (`Active assignments: 0`, `Usage rate: 0.00/hr`, verified via `colab sessions && colab usage`).
+

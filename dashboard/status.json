@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-26T00:59:00+05:30",
+  "updated_at": "2026-12-26T05:15:00+05:30",
   "project": "dracarys-tts (high-valyrian-speech)",
   "remote": "https://github.com/happypeepo/dracarys-tts.git",
   "overall_percent": 100,
-  "current_phase": "COMPLETE (20k Matcha-TTS / 24k HiFi-GAN, Tesla T4) — Colab VM shut down (0 active, 169.91 CU remaining)",
-  "colab_note": "All 10 chunks + final hv eval tts finished cleanly! val_loss=1.9982, val_flow=0.3510, voc_mel_l1=0.4639, HV vowel ratio=2.86x (hu) / 2.55x (ar), 0 clipping flags. Colab VM stopped (0.00 CU/hr). All 6 HV showcase WAVs playable below!",
+  "current_phase": "OPTION C COMPLETE (40k RoPE Matcha-TTS v3 + MIT HiFi-GAN V1 + CC0 Piper IPA) — Colab VM shut down (164.52 CU)",
+  "colab_note": "Option C finished cleanly! v3 RoPE 40k (3 donors HU+AR+IT) + MIT HiFi-GAN V1 hit val_loss=1.7247, val_flow=0.2936, voc_mel_l1=0.2503 (SC=0.3179), 6/6 vowels & 4/4 geminates (n/nː fixed!), voiced_periodicity=0.615 (it 1595). Colab VM stopped (0.00 CU/hr). Audition eval_v3_* and eval_piper_* below!",
   "stages": [
     {
       "id": "wave0",
@@ -76,7 +76,7 @@
       "where": "Colab Pro T4 GPU (parallel)",
       "status": "done",
       "percent": 100,
-      "detail": "Final 20k/24k eval_hu: voc_mel_l1=0.4639, val_flow=0.3510, HV vowel ratio=2.86x. VM stopped."
+      "detail": "voc_mel_l1=0.2503 (SC=0.3179), val_loss=1.7247, val_flow=0.2936. VM stopped."
     }
   ]
 }

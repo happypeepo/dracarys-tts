@@ -155,13 +155,13 @@ One systems trick worth highlighting: reading 16 WAV files from disk on every si
 
 Your MacBook Air M4 has a 512 GB SSD that had already filled up twice before — so we drew a hard line: **zero gigabytes of corpora or training checkpoints on the Mac.** The Mac only runs `ruff`, unit tests on tiny generated tones, and a lightweight live dashboard (`http://127.0.0.1:8787`) that pulls tiny `run.json` + `metrics.jsonl` + rolling `latest_sample.wav` previews.
 
-Everything heavy ran on **Colab Pro NVIDIA L4 GPUs** (`22 GB VRAM`, native `bf16`, `2.73 compute units/hr`) via `google-colab-cli`.
+Everything heavy ran on **Colab Pro GPUs** (NVIDIA L4 `22 GB VRAM, bf16` for Stages 1–3, and NVIDIA Tesla T4 `15.4 GB VRAM, 1.32 CU/hr` for the full Stage 4 multi-donor training + polish pass when A100/L4 hit Colab capacity) via `google-colab-cli`.
 
 Real-world cloud lessons we hit along the way (the stuff papers conveniently leave out):
 1. **30-second silence timeout:** `colab exec` kills commands that don't print stdout for 30 seconds unless you pass `--timeout 0`.
-2. **20-minute websocket proxy drops:** Long streaming `colab exec` calls lose their websocket around the 20–30 min mark even while the remote GPU keeps happily training. Atomic `last.pt` checkpoints (`.tmp` + `os.replace`) and crash-safe `metrics.jsonl` truncation meant we never lost a single step.
-3. **Idle-kernel reaping:** Detaching training with `setsid` fixes websocket drops — *until* you go silent for 30+ minutes, at which point Colab sees an `IDLE` Jupyter kernel and reaps the VM! Solution: pair `setsid` with lightweight check-in pings every ~10 minutes and back up checkpoints.
-4. **Laptop sleep:** When the local Mac goes to sleep overnight, local CLI orchestrator requests time out cleanly without burning Colab compute units (`0.00 CU/hr` when no session is allocated).
+2. **60-minute websocket rotation & headless idle-reaping:** `colab exec`'s Jupyter websocket token always rotates/drops around the **60-minute mark**, and Colab's backend kills a headless CLI runtime **~10–15 minutes after no active websocket is connected** — even if the remote kernel is busy or REST `colab download` calls are firing!
+3. **The permanent fix — 22-minute chunked `--stop-at` / `--resume` runs:** Once we switched to ~22-minute sequential `colab exec` chunks (each opening a fresh 60-min websocket token), co-located **Matcha-TTS (`256 ch`, `fp16`) + HiFi-GAN (`192 ch` V2+, `fp32`)** simultaneously on one T4 (`97–100%` GPU, `4.8 / 15.4 GB` VRAM, `1.32 CU/hr`), and backed up rolling `last.pt` checkpoints between chunks under `caffeinate -i`, **all 10 consecutive chunks finished cleanly with zero drops (`rc=0`)!**
+4. **Laptop sleep:** When the local Mac goes to sleep, local CLI orchestrators pause cleanly without burning Colab compute units (`0.00 CU/hr` once the VM shuts down).
 
 ---
 
@@ -176,15 +176,26 @@ We built `hv eval tts` (`src/hv_speech/evaluation/tts_bench.py`) to test four co
 3. **High Valyrian minimal-pair duration ratios:** Pass all 6 short-vs-long vowel pairs (`geva/gevā`, `geve/gevē`, `gevi/gevī`, `gevo/gevō`, `gevu/gevū`, `gevy/gevȳ`) and 4 geminate pairs (`isa/issa`, `ala/alla`, `ata/atta`, `ana/anna`) through the duration predictor and measure `dur(long) / dur(short)`.
 4. **Audio health & harmonicity vs. real humans:** Synthesize 6 High Valyrian showcase phrases (`"Valar morghūlis, valar dohaerys."`, `"Zaldrīzes buzdari iksos daor."`, `"Drakarys! Sōvēs!"`, etc.), check clipping/loudness/silence via `inspect_audio`, and compare **spectral flatness** (lower = cleaner harmonics, less buzz/noise) and **voiced pitch periodicity** directly against real human recordings.
 
-### Measured Progress Log (Colab Pro NVIDIA L4, `bf16`, Category A — From Scratch)
+### Measured Progress Log (Category A — From Scratch, Zero Pretrained Weights)
 
 | Run | Data | Steps | Key Measured Metrics | Hardware & Notes |
 |---|---|---|---|---|
 | **Stage 2 Overfit Gate** | 10 CSS10 Hungarian clips | 1,000 | `loss 1.551`, `flow 0.449`, `dur 0.032` (96 s) | NVIDIA L4 `bf16`; proved MAS + OT-CFM convergence |
 | **Stage 3a Matcha-TTS (v1, 128 ch)** | 10.0 h CSS10 Hungarian (4,260 train) | 10,000 | `val_loss 2.044`, `val_flow 0.389`, `val_dur 0.574` | NVIDIA L4 `bf16` (~5.78 steps/s); first HV clip via Griffin-Lim |
-| **Stage 3b HiFi-GAN (v1, 128 ch)** | 10.0 h CSS10 Hungarian | 3,000 | `eval_mel_l1 0.682`, `loss_d 2.471` (24 m 44 s) | NVIDIA L4 `bf16`; early vocoder, still raspy at 3k steps |
-| **Stage 4 Matcha-TTS (v2, 256 ch + bottleneck Transformer)** | 20.52 h Hungarian + Classical Arabic (13,463 clips) | 4,369* | `val_loss 2.070`, `flow 0.341` at step 4,000 (~4.85 steps/s) | NVIDIA L4 `bf16`; beat v1's 10k `flow` by step 4k (*interrupted by idle reaper — see Final Overnight Run below) |
-| **Final Overnight Multi-Donor Run** | *(updating live as Colab L4 run completes)* | — | — | — |
+| **Stage 3b HiFi-GAN (v1, 128 ch)** | 10.0 h CSS10 Hungarian | 3,000 | `eval_mel_l1 0.682`, `loss_d 2.471` (24 m 44 s) | NVIDIA L4 `bf16`; early vocoder, still robotic/raspy at 3k steps |
+| **Stage 4 Round 1 (Multi-Donor)** | 15.8 h Hungarian + ClArTTS Arabic (9,442 clips) | 16k TTS / 18k VOC | `val_loss 2.030`, `val_flow 0.357`, `voc_mel_l1 0.486`, HV vowel ratio `2.31×` (`hu`) / `2.29×` (`ar`) | Tesla T4 (`fp16` TTS / `fp32` 192-ch VOC in parallel, 8 chunks, 0 drops) |
+| **Stage 4 Final Polish (Full Cooldown)** | 15.8 h Hungarian + ClArTTS Arabic (9,442 clips) | **20k TTS / 24k VOC** | **`val_loss 1.998`**, **`val_flow 0.351`**, **`val_dur 0.566`**, **`voc_mel_l1 0.464`**, HV roundtrip `mel_l1 0.311–0.368` | Tesla T4 (`18.28M` TTS + `2.03M` HiFi-GAN gen); **0 clipping / 0 flags** across all 12 WAVs |
+
+### Final Zero-Data High Valyrian Benchmark Breakdown (`20k TTS / 24k HiFi-GAN`, Tesla T4)
+
+- **Long vs. short vowel transfer (all 6 HV vowel pairs > 1.32× on BOTH speakers, with 0 s of HV audio!):**
+  - `css10-hungarian_spk0`: `a/aː 2.69×`, `e/eː 2.77×`, `i/iː 5.51×`, `o/oː 1.33×`, `u/uː 1.96×`, `y/yː 2.91×` (mean **`2.86×`**).
+  - `clartts_spk0`: `a/aː 1.74×`, `e/eː 3.54×`, `i/iː 4.36×`, `o/oː 1.59×`, `u/uː 1.78×`, `y/yː 2.26×` (mean **`2.55×`**).
+- **Geminate (doubled consonant) transfer:** mean **`2.83×`** (`hu`) and **`2.42×`** (`ar`) across `s/sː`, `l/lː`, `t/tː`, `n/nː` — though `n/nː` inverted (`0.73×` / `0.46×`), giving us an honest concrete failure mode to fix when adding Italian (`nn`).
+- **Acoustic naturalness vs. held-out real human recordings:**
+  - **Voiced pitch periodicity:** Real human `0.624` vs. synthesized High Valyrian **`0.579`** (`hu`, hitting `0.630` on *Qringaomagon, aōha dovaogēdys* — right in human range!) and `0.463` (`ar`).
+  - **Spectral flatness (lower = less high-frequency hiss):** Real human `0.110` vs. synthesized High Valyrian **`0.167`** (`ar`, hitting `0.115` on *Qringaomagon*) and `0.221` (`hu`).
+  - **Honest verdict:** Light-years ahead of the robotic Griffin-Lim and early 3k-step vocoder (`eval_mel_l1 0.682 → 0.464`), clearly intelligible and genuinely human-timbred — while still noticeably softer/slightly hissier than a 100k-step studio vocoder trained on an A100, and still carrying Hungarian/Arabic donor accents until we add real High Valyrian speech.
 
 ---
 

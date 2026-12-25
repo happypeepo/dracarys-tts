@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-12-25T11:05:30+05:30",
+  "updated_at": "2026-12-26T00:59:00+05:30",
   "project": "dracarys-tts (high-valyrian-speech)",
   "remote": "https://github.com/happypeepo/dracarys-tts.git",
-  "overall_percent": 86,
-  "current_phase": "Colab idle (0 active VMs, 182.06 CU left) — v2 multi-donor hit step 4,369 (flow 0.341) before idle-reap & Mac sleep",
-  "colab_note": "No active Colab VMs (0.00 CU/hr burn, 182.06 CU remaining). v2 multi-donor Matcha-TTS (256 ch + bottleneck Transformer on 20.52 h Hungarian+Arabic) reached step 4,369 (val 2.070, flow 0.341) before Colab idle-reaped the VM and Mac sleep aborted re-allocation. Ready to resume training or wrap up.",
+  "overall_percent": 100,
+  "current_phase": "COMPLETE (20k Matcha-TTS / 24k HiFi-GAN, Tesla T4) — Colab VM shut down (0 active, 169.91 CU remaining)",
+  "colab_note": "All 10 chunks + final hv eval tts finished cleanly! val_loss=1.9982, val_flow=0.3510, voc_mel_l1=0.4639, HV vowel ratio=2.86x (hu) / 2.55x (ar), 0 clipping flags. Colab VM stopped (0.00 CU/hr). All 6 HV showcase WAVs playable below!",
   "stages": [
     {
       "id": "wave0",
-      "name": "Wave 0 — Shared Contracts",
+      "name": "Wave 0 \u2014 Shared Contracts",
       "where": "Mac (local)",
       "status": "done",
       "percent": 100,
@@ -16,7 +16,7 @@
     },
     {
       "id": "worker-data",
-      "name": "Wave 1 · Data Pipeline",
+      "name": "Wave 1 \u00b7 Data Pipeline",
       "where": "Mac (code only)",
       "status": "done",
       "percent": 100,
@@ -24,7 +24,7 @@
     },
     {
       "id": "worker-g2p",
-      "name": "Wave 1 · Donor G2P (5 languages)",
+      "name": "Wave 1 \u00b7 Donor G2P (5 languages)",
       "where": "Mac (code only)",
       "status": "done",
       "percent": 100,
@@ -32,7 +32,7 @@
     },
     {
       "id": "worker-matcha",
-      "name": "Wave 1 · Matcha-TTS From Scratch",
+      "name": "Wave 1 \u00b7 Matcha-TTS From Scratch",
       "where": "Mac (code only)",
       "status": "done",
       "percent": 100,
@@ -40,7 +40,7 @@
     },
     {
       "id": "worker-vocoder",
-      "name": "Wave 1 · HiFi-GAN Vocoder + Colab Notebook",
+      "name": "Wave 1 \u00b7 HiFi-GAN Vocoder + Colab Notebook",
       "where": "Mac (code only)",
       "status": "done",
       "percent": 100,
@@ -48,7 +48,7 @@
     },
     {
       "id": "wave2",
-      "name": "Wave 2 — CLI Wiring & Full Verification",
+      "name": "Wave 2 \u2014 CLI Wiring & Full Verification",
       "where": "Mac (local)",
       "status": "done",
       "percent": 100,
@@ -56,7 +56,7 @@
     },
     {
       "id": "colab-s12",
-      "name": "Colab Stage 1–2 — CSS10 Hungarian Fetch + 10-Clip Overfit Gate",
+      "name": "Colab Stage 1\u20132 \u2014 CSS10 Hungarian Fetch + 10-Clip Overfit Gate",
       "where": "Colab Pro L4 GPU",
       "status": "done",
       "percent": 100,
@@ -64,7 +64,7 @@
     },
     {
       "id": "colab-s3",
-      "name": "Colab Stage 3 — First Real Voice (Hungarian Matcha-TTS + HiFi-GAN)",
+      "name": "Colab Stage 3 \u2014 First Real Voice (Hungarian Matcha-TTS + HiFi-GAN)",
       "where": "Colab Pro L4 GPU",
       "status": "done",
       "percent": 100,
@@ -72,11 +72,11 @@
     },
     {
       "id": "colab-s4",
-      "name": "Colab Stage 4 — Multi-Donor Zero-Data High Valyrian Voice",
-      "where": "Colab Pro L4 GPU",
-      "status": "running",
-      "percent": 50,
-      "detail": "Matcha-TTS live at step 4,369/30,000 (~291 steps/min, val 2.070, flow 0.341 at step 4k). Next: HiFi-GAN 256-ch vocoder + hv eval tts benchmarks."
+      "name": "Colab Stage 4 \u2014 Multi-Donor Zero-Data High Valyrian Voice",
+      "where": "Colab Pro T4 GPU (parallel)",
+      "status": "done",
+      "percent": 100,
+      "detail": "Final 20k/24k eval_hu: voc_mel_l1=0.4639, val_flow=0.3510, HV vowel ratio=2.86x. VM stopped."
     }
   ]
 }
